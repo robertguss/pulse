@@ -1,4 +1,6 @@
 export type ProviderKind = 'openrouter' | 'anthropic' | 'openai' | 'google' | 'custom';
+export type McpTransport = 'stdio' | 'streamable_http';
+export type ToolPolicyLevel = 'allow' | 'ask' | 'block';
 
 export interface Bot {
     id: number;
@@ -8,6 +10,7 @@ export interface Bot {
     avatar_emoji: string;
     default_provider: string;
     default_model: string;
+    enabled_builtins_json: string;
 }
 
 export interface Thread {
@@ -34,6 +37,8 @@ export interface Message {
     output_tokens: number;
     cost_usd_micros: number;
     error_text: string | null;
+    tool_calls_json: string | null;
+    tool_call_id: string | null;
     created_at: string;
 }
 
@@ -46,6 +51,7 @@ export interface BotMemory {
 export interface Approval {
     id: number;
     bot_id: number;
+    thread_id: number | null;
     workflow_run_id: string;
     tool_name: string;
     tool_args_json: string;
@@ -62,6 +68,37 @@ export interface ProviderKeySummary {
     base_url: string | null;
     enabled: boolean;
     created_at: string;
+}
+
+export interface McpInstanceSummary {
+    id: number;
+    name: string;
+    label: string;
+    transport: McpTransport;
+    command_or_url: string;
+    args_json: string;
+    enabled: boolean;
+    created_at: string;
+}
+
+export interface BotMcpGrant {
+    id: number;
+    bot_id: number;
+    mcp_instance_id: number;
+    default_policy: ToolPolicyLevel;
+    mcp_instance?: McpInstanceSummary;
+}
+
+export interface ToolPolicy {
+    id: number;
+    bot_id: number;
+    tool_name: string;
+    policy: ToolPolicyLevel;
+}
+
+export interface DiscoveredTool {
+    name: string;
+    description: string;
 }
 
 export interface BotSpend {
@@ -94,7 +131,7 @@ export interface SearchHit {
     snippet: string;
 }
 
-export type WorkspaceTab = 'chat' | 'memory' | 'approvals' | 'settings';
+export type WorkspaceTab = 'chat' | 'memory' | 'tools' | 'approvals' | 'settings';
 
 export function formatUsdMicros(micros: number): string {
     const dollars = micros / 1_000_000;

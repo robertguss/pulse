@@ -30,6 +30,8 @@ pub struct Message {
     #[default]
     pub cost_usd_micros: i64,
     pub error_text: Option<String>,
+    pub tool_calls_json: Option<String>,
+    pub tool_call_id: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -53,6 +55,8 @@ impl MessageFactory {
             output_tokens: 0,
             cost_usd_micros: 0,
             error_text: None::<String>,
+            tool_calls_json: None::<String>,
+            tool_call_id: None::<String>,
         })
     }
 }

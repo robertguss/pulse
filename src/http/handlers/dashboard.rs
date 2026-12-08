@@ -5,7 +5,8 @@ use laravel::task;
 
 use crate::agent::memory::MemoryStore;
 use crate::agent::spend::summarize_spend;
-use crate::models::{Approval, Bot, Message, ProviderKey, Thread};
+use crate::agent::tools::ALL_BUILTIN_TOOLS;
+use crate::models::{Approval, Bot, BotMcpGrant, McpInstance, Message, ProviderKey, Thread, ToolPolicy};
 
 #[laravel::query]
 pub struct DashboardQuery {
@@ -15,7 +16,7 @@ pub struct DashboardQuery {
 }
 
 pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemoryStore>) -> laravel::Result<Page> {
-    let (bots, approvals, provider_keys, spend, user_md) = task::try_join!(
+    let (bots, approvals, provider_keys, mcp_instances, spend, user_md) = task::try_join!(
         Bot::query().order_by(Bot::id.asc()).get(),
         Approval::query()
             .with(Approval::bot)
@@ -23,6 +24,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             .limit(25)
             .get(),
         ProviderKey::query().order_by(ProviderKey::id.desc()).get(),
+        McpInstance::query().order_by(McpInstance::id.asc()).get(),
         summarize_spend(),
         async { memory.read_user_md().await.map_err(laravel::Error::from) },
     )?;
@@ -34,7 +36,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
         .or_else(|| bots.first())
         .cloned();
 
-    let (threads, bot_memory) = match &active_bot {
+    let (threads, bot_memory, bot_grants, tool_policies) = match &active_bot {
         Some(bot) => {
             let bot_id = bot.id;
             let slug = bot.slug.clone();
@@ -42,7 +44,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             let description = bot.description.clone();
             let memory_ref = &memory;
 
-            let (threads, bot_memory) = task::try_join!(
+            let (threads, bot_memory, bot_grants, tool_policies) = task::try_join!(
                 Thread::query()
                     .filter(Thread::bot_id.eq(bot_id))
                     .order_by(Thread::last_message_at.desc())
@@ -55,11 +57,20 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
                         .await
                         .map_err(laravel::Error::from)
                 },
+                BotMcpGrant::query()
+                    .with(BotMcpGrant::mcp_instance)
+                    .filter(BotMcpGrant::bot_id.eq(bot_id))
+                    .order_by(BotMcpGrant::id.asc())
+                    .get(),
+                ToolPolicy::query()
+                    .filter(ToolPolicy::bot_id.eq(bot_id))
+                    .order_by(ToolPolicy::tool_name.asc())
+                    .get(),
             )?;
 
-            (threads, Some(bot_memory))
+            (threads, Some(bot_memory), bot_grants, tool_policies)
         }
-        None => (Vec::new(), None),
+        None => (Vec::new(), None, Vec::new(), Vec::new()),
     };
 
     let active_thread = query
@@ -80,7 +91,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
     };
 
     let active_tab = match query.tab.as_deref() {
-        Some("memory" | "approvals" | "settings") => query.tab.unwrap_or_else(|| "chat".to_owned()),
+        Some("memory" | "tools" | "approvals" | "settings") => query.tab.unwrap_or_else(|| "chat".to_owned()),
         _ => "chat".to_owned(),
     };
 
@@ -96,6 +107,10 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             botMemory => bot_memory,
             approvals,
             providerKeys => provider_keys,
+            mcpInstances => mcp_instances,
+            botGrants => bot_grants,
+            toolPolicies => tool_policies,
+            allBuiltins => ALL_BUILTIN_TOOLS,
             spend,
             activeTab => active_tab,
         },

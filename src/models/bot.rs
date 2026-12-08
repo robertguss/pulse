@@ -1,7 +1,7 @@
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Approval, Thread};
+use crate::models::{Approval, BotMcpGrant, Thread, ToolPolicy};
 
 #[model]
 pub struct Bot {
@@ -15,6 +15,8 @@ pub struct Bot {
     pub default_provider: String,
     #[default]
     pub default_model: String,
+    #[default]
+    pub enabled_builtins_json: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -22,6 +24,16 @@ pub struct Bot {
     pub approvals: HasMany<Approval>,
     #[has_many]
     pub threads: HasMany<Thread>,
+    #[has_many]
+    pub mcp_grants: HasMany<BotMcpGrant>,
+    #[has_many]
+    pub tool_policies: HasMany<ToolPolicy>,
+}
+
+impl Bot {
+    pub fn enabled_builtins(&self) -> Vec<String> {
+        serde_json::from_str(&self.enabled_builtins_json).unwrap_or_default()
+    }
 }
 
 #[factory(Bot)]
@@ -38,6 +50,7 @@ impl BotFactory {
             avatar_emoji: "🤖",
             default_provider: "openrouter",
             default_model: "anthropic/claude-sonnet-4",
+            enabled_builtins_json: r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         })
     }
 }

@@ -1,8 +1,8 @@
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
-use crate::jobs::RunChatTurn;
 use crate::models::{Bot, Message, MessageRole, Thread, ThreadStatus};
+use crate::workflows::AgentTurnWorkflow;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -25,6 +25,8 @@ pub async fn store(mut thread: Thread, Valid(input): Valid<StoreMessage>) -> lar
         output_tokens: 0,
         cost_usd_micros: 0,
         error_text: None::<String>,
+        tool_calls_json: None::<String>,
+        tool_call_id: None::<String>,
     })
     .await?;
 
@@ -41,7 +43,7 @@ pub async fn store(mut thread: Thread, Valid(input): Valid<StoreMessage>) -> lar
     })
     .await?;
 
-    RunChatTurn { thread_id: thread.id }.dispatch().await?;
+    AgentTurnWorkflow { thread_id: thread.id }.start().await?;
 
     Ok(Redirect::to(format!("/?bot={}&thread={}", bot.slug, thread.id)))
 }

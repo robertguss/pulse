@@ -27,6 +27,7 @@ async fn api_health_reports_database_counts(app: Application) -> laravel::Result
         "pending_approvals": 1,
         "threads": 1,
         "providers": 1,
+        "mcp_instances": 0,
     }));
 
     Ok(())

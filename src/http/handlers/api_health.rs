@@ -2,16 +2,17 @@ use laravel::prelude::*;
 use laravel::task;
 use serde_json::{Value, json};
 
-use crate::models::{Approval, ApprovalStatus, Bot, ProviderKey, Thread};
+use crate::models::{Approval, ApprovalStatus, Bot, McpInstance, ProviderKey, Thread};
 
 pub async fn show() -> laravel::Result<Json<Value>> {
-    let (bots, pending_approvals, threads, providers) = task::try_join!(
+    let (bots, pending_approvals, threads, providers, mcp_instances) = task::try_join!(
         Bot::query().count(),
         Approval::query()
             .filter(Approval::status.eq(ApprovalStatus::Pending))
             .count(),
         Thread::query().count(),
         ProviderKey::query().filter(ProviderKey::enabled.eq(true)).count(),
+        McpInstance::query().filter(McpInstance::enabled.eq(true)).count(),
     )?;
 
     Ok(Json(json!({
@@ -21,5 +22,6 @@ pub async fn show() -> laravel::Result<Json<Value>> {
         "pending_approvals": pending_approvals,
         "threads": threads,
         "providers": providers,
+        "mcp_instances": mcp_instances,
     })))
 }

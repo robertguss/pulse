@@ -19,6 +19,7 @@ pub async fn database() -> laravel::Result<()> {
             "💼",
             "openrouter",
             "anthropic/claude-sonnet-4",
+            r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
             "finance",
@@ -27,6 +28,7 @@ pub async fn database() -> laravel::Result<()> {
             "💰",
             "openrouter",
             "anthropic/claude-sonnet-4",
+            r#"["memory_read","memory_write"]"#,
         ),
         (
             "personal-ops",
@@ -35,6 +37,7 @@ pub async fn database() -> laravel::Result<()> {
             "📬",
             "openrouter",
             "google/gemini-2.5-flash",
+            r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
             "research",
@@ -43,6 +46,7 @@ pub async fn database() -> laravel::Result<()> {
             "🔎",
             "openrouter",
             "google/gemini-2.5-flash",
+            r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
             "workspace",
@@ -51,10 +55,11 @@ pub async fn database() -> laravel::Result<()> {
             "🛠️",
             "openrouter",
             "anthropic/claude-sonnet-4",
+            r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
     ];
 
-    for (slug, name, description, avatar_emoji, default_provider, default_model) in defaults {
+    for (slug, name, description, avatar_emoji, default_provider, default_model, enabled_builtins_json) in defaults {
         create!(Bot {
             slug,
             name,
@@ -62,6 +67,7 @@ pub async fn database() -> laravel::Result<()> {
             avatar_emoji,
             default_provider,
             default_model,
+            enabled_builtins_json,
         })
         .await?;
     }

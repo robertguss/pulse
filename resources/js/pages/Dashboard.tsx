@@ -3,18 +3,22 @@ import { useConnectionStatus, useEcho } from '@laravel/echo-react';
 import { useEffect, useState } from 'react';
 import { ApprovalsPanel } from '@/components/ApprovalsPanel';
 import { ChatPanel } from '@/components/ChatPanel';
+import { IntegrationsPanel } from '@/components/IntegrationsPanel';
 import { MemoryPanel } from '@/components/MemoryPanel';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import {
     formatUsdMicros,
     type Approval,
     type Bot,
+    type BotMcpGrant,
     type BotMemory,
+    type McpInstanceSummary,
     type Message,
     type ProviderKeySummary,
     type SearchHit,
     type SpendSummary,
     type Thread,
+    type ToolPolicy,
     type WorkspaceTab,
 } from '@/types/pulse';
 
@@ -28,6 +32,10 @@ interface Props {
     botMemory: BotMemory | null;
     approvals: Approval[];
     providerKeys: ProviderKeySummary[];
+    mcpInstances: McpInstanceSummary[];
+    botGrants: BotMcpGrant[];
+    toolPolicies: ToolPolicy[];
+    allBuiltins: string[];
     spend: SpendSummary;
     activeTab: WorkspaceTab;
 }
@@ -53,6 +61,10 @@ export default function Dashboard({
     botMemory,
     approvals,
     providerKeys,
+    mcpInstances,
+    botGrants,
+    toolPolicies,
+    allBuiltins,
     spend,
     activeTab,
 }: Props) {
@@ -98,7 +110,7 @@ export default function Dashboard({
     }, [searchText]);
 
     useEcho('pulse.workspace', ['ApprovalRequested', 'ApprovalResolved'], () => {
-        router.reload({ only: ['approvals'] });
+        router.reload({ only: ['approvals', 'threads', 'activeThread', 'toolPolicies'] });
     });
 
     useEcho<ThreadDeltaEvent>('pulse.workspace', 'ThreadDelta', (event) => {
@@ -108,17 +120,20 @@ export default function Dashboard({
         }
     });
 
-    useEcho<ThreadDoneEvent>('pulse.workspace', ['ThreadCompleted', 'ThreadFailed'], (event) => {
+    useEcho<ThreadDoneEvent>('pulse.workspace', ['ThreadToolCompleted', 'ThreadCompleted', 'ThreadFailed'], (event) => {
         if (activeThread && event.thread_id === activeThread.id) {
             setIsStreaming(false);
             setStreamingText('');
-            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend'] });
+            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
         } else {
             router.reload({ only: ['threads', 'spend'] });
         }
     });
 
     const pendingApprovals = approvals.filter((item) => item.status === 'pending').length;
+    const threadPendingApprovals = activeThread
+        ? approvals.filter((item) => item.status === 'pending' && item.thread_id === activeThread.id)
+        : [];
     const statusBadgeClass =
         connectionStatus === 'connected'
             ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
@@ -314,6 +329,9 @@ export default function Dashboard({
                                             {item.status === 'running' && (
                                                 <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-400" />
                                             )}
+                                            {item.status === 'awaiting_approval' && (
+                                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                                            )}
                                         </Link>
                                     );
                                 })}
@@ -327,11 +345,12 @@ export default function Dashboard({
 
                 <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900/70 p-1">
+                        <div className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-zinc-900/70 p-1">
                             {(
                                 [
                                     ['chat', 'Chat'],
                                     ['memory', 'Memory'],
+                                    ['tools', 'Tools & MCP'],
                                     ['approvals', `Approvals (${pendingApprovals})`],
                                     ['settings', 'Providers & Spend'],
                                 ] as [WorkspaceTab, string][]
@@ -371,12 +390,23 @@ export default function Dashboard({
                             bot={activeBot}
                             thread={activeThread}
                             messages={messages}
+                            pendingApprovals={threadPendingApprovals}
                             streamingText={streamingText}
                             isStreaming={isStreaming}
                         />
                     )}
 
                     {tab === 'memory' && <MemoryPanel bot={activeBot} botMemory={botMemory} userMd={userMd} />}
+
+                    {tab === 'tools' && (
+                        <IntegrationsPanel
+                            bot={activeBot}
+                            mcpInstances={mcpInstances}
+                            botGrants={botGrants}
+                            toolPolicies={toolPolicies}
+                            allBuiltins={allBuiltins}
+                        />
+                    )}
 
                     {tab === 'approvals' && <ApprovalsPanel bot={activeBot} approvals={approvals} />}
 

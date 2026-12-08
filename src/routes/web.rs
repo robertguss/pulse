@@ -2,13 +2,21 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    approval_decisions, approvals, bot_memory, bots, dashboard, messages, provider_keys, threads, user_memory,
+    approval_decisions, approvals, bot_builtins, bot_mcp_grants, bot_memory, bots, dashboard, mcp_instances, messages,
+    provider_keys, threads, tool_policies, user_memory,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/", dashboard::index);
     route.post("/bots", bots::store);
     route.put("/bots/{bot}/memory", bot_memory::update);
+    route.put("/bots/{bot}/builtins", bot_builtins::update);
+    route.post("/bots/{bot}/mcp-grants", bot_mcp_grants::store);
+    route.delete("/mcp-grants/{grant}", bot_mcp_grants::destroy);
+    route.post("/bots/{bot}/tool-policies", tool_policies::store);
+    route.delete("/tool-policies/{policy}", tool_policies::destroy);
+    route.post("/mcp-instances", mcp_instances::store);
+    route.delete("/mcp-instances/{mcp_instance}", mcp_instances::destroy);
     route.post("/bots/{bot}/threads", threads::store);
     route.patch("/threads/{thread}", threads::update);
     route.delete("/threads/{thread}", threads::destroy);

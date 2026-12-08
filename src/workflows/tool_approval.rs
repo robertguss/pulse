@@ -5,13 +5,15 @@ use laravel::time::Timestamp;
 use laravel::workflow::{Run, RunId, Token, workflow};
 use serde::{Deserialize, Serialize};
 
+use crate::agent::policy::upsert_tool_policy;
 use crate::events::{ApprovalRequested, ApprovalResolved};
-use crate::models::{Approval, ApprovalStatus};
+use crate::models::{Approval, ApprovalStatus, ToolPolicyLevel};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalDecision {
     Approved,
+    AlwaysAllow,
     Denied,
 }
 
@@ -43,6 +45,7 @@ impl ToolApprovalWorkflow {
             .step("record approval request", async {
                 let approval = create!(Approval {
                     bot_id: self.bot_id,
+                    thread_id: None::<i64>,
                     workflow_run_id: run_id.clone(),
                     resume_token: token_string.clone(),
                     tool_name: self.tool_name.clone(),
@@ -55,6 +58,7 @@ impl ToolApprovalWorkflow {
                 ApprovalRequested {
                     approval_id: approval.id,
                     bot_id: approval.bot_id,
+                    thread_id: approval.thread_id,
                     tool_name: approval.tool_name.clone(),
                     tool_args_json: approval.tool_args_json.clone(),
                 }
@@ -68,7 +72,7 @@ impl ToolApprovalWorkflow {
         let decision = run.wait_for(token).await?;
 
         let final_status = match decision {
-            ApprovalDecision::Approved => ApprovalStatus::Approved,
+            ApprovalDecision::Approved | ApprovalDecision::AlwaysAllow => ApprovalStatus::Approved,
             ApprovalDecision::Denied => ApprovalStatus::Denied,
         };
 
@@ -81,9 +85,14 @@ impl ToolApprovalWorkflow {
             })
             .await?;
 
+            if decision == ApprovalDecision::AlwaysAllow {
+                upsert_tool_policy(approval.bot_id, &approval.tool_name, ToolPolicyLevel::Allow).await?;
+            }
+
             ApprovalResolved {
                 approval_id: approval.id,
                 bot_id: approval.bot_id,
+                thread_id: approval.thread_id,
                 tool_name: approval.tool_name.clone(),
                 status: final_status,
             }

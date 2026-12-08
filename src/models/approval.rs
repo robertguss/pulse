@@ -17,6 +17,7 @@ pub enum ApprovalStatus {
 pub struct Approval {
     pub id: i64,
     pub bot_id: i64,
+    pub thread_id: Option<i64>,
     pub workflow_run_id: String,
     pub resume_token: String,
     pub tool_name: String,
@@ -40,6 +41,7 @@ impl ApprovalFactory {
 
         create!(Approval {
             bot: Bot::factory(),
+            thread_id: None::<i64>,
             workflow_run_id: fake.uuid().to_string(),
             resume_token: token,
             tool_name: "slack.post_message",

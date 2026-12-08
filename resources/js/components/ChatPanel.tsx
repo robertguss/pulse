@@ -1,16 +1,23 @@
 import { Form, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { formatUsdMicros, type Bot, type Message, type Thread } from '@/types/pulse';
+import { formatUsdMicros, type Approval, type Bot, type Message, type Thread } from '@/types/pulse';
 
 interface ChatPanelProps {
     bot: Bot | null;
     thread: Thread | null;
     messages: Message[];
+    pendingApprovals: Approval[];
     streamingText: string;
     isStreaming: boolean;
 }
 
-export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }: ChatPanelProps) {
+interface ParsedToolCall {
+    id: string;
+    name: string;
+    arguments: unknown;
+}
+
+export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingText, isStreaming }: ChatPanelProps) {
     const [draft, setDraft] = useState('');
     const [showModelConfig, setShowModelConfig] = useState(false);
     const [sending, setSending] = useState(false);
@@ -18,7 +25,7 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
 
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages.length, streamingText]);
+    }, [messages.length, streamingText, pendingApprovals.length]);
 
     if (!bot) {
         return (
@@ -56,6 +63,7 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
     const effectiveProvider = thread.provider_override ?? bot.default_provider;
     const effectiveModel = thread.model_override ?? bot.default_model;
     const activeRunning = isStreaming || thread.status === 'running';
+    const awaitingApproval = thread.status === 'awaiting_approval' || pendingApprovals.length > 0;
 
     const submitMessage = () => {
         const trimmed = draft.trim();
@@ -80,12 +88,16 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
                     <div className="flex items-center gap-2">
                         <span className="text-lg">{bot.avatar_emoji}</span>
                         <h2 className="truncate text-sm font-semibold text-white">{thread.title}</h2>
-                        {activeRunning && (
+                        {awaitingApproval ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300">
+                                awaiting approval
+                            </span>
+                        ) : activeRunning ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">
                                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
                                 thinking
                             </span>
-                        )}
+                        ) : null}
                     </div>
                     <p className="mt-0.5 text-xs text-zinc-400">
                         {effectiveProvider} · {effectiveModel}
@@ -160,12 +172,37 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
                     <div className="my-auto text-center text-sm text-zinc-500">
                         Send a message to {bot.name}. Memory from <code className="text-zinc-300">SOUL.md</code>,{' '}
                         <code className="text-zinc-300">USER.md</code>, and{' '}
-                        <code className="text-zinc-300">MEMORY.md</code> is loaded automatically.
+                        <code className="text-zinc-300">MEMORY.md</code> plus granted tools load automatically.
                     </div>
                 )}
 
                 {messages.map((message) => {
+                    if (message.role === 'tool') {
+                        return (
+                            <details
+                                key={message.id}
+                                className="max-w-3xl rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-2 text-xs text-zinc-300"
+                            >
+                                <summary className="cursor-pointer font-mono text-sky-300">
+                                    tool result: {message.model ?? message.tool_call_id ?? 'tool'}
+                                </summary>
+                                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] text-zinc-400">
+                                    {message.content_md}
+                                </pre>
+                            </details>
+                        );
+                    }
+
                     const isUser = message.role === 'user';
+                    const parsedCalls: ParsedToolCall[] = (() => {
+                        if (!message.tool_calls_json) return [];
+                        try {
+                            const parsed: unknown = JSON.parse(message.tool_calls_json);
+                            return Array.isArray(parsed) ? (parsed as ParsedToolCall[]) : [];
+                        } catch {
+                            return [];
+                        }
+                    })();
 
                     return (
                         <div key={message.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
@@ -179,6 +216,18 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
                                 }`}
                             >
                                 {message.error_text ? message.error_text : message.content_md}
+                                {parsedCalls.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {parsedCalls.map((call) => (
+                                            <code
+                                                key={call.id}
+                                                className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-sky-300"
+                                            >
+                                                call: {call.name}
+                                            </code>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
 
                             {!isUser && !message.error_text && (
@@ -204,6 +253,67 @@ export function ChatPanel({ bot, thread, messages, streamingText, isStreaming }:
                         </div>
                     );
                 })}
+
+                {pendingApprovals.map((approval) => (
+                    <div
+                        key={approval.id}
+                        className="max-w-2xl rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-amber-200">Approval Required</span>
+                            <code className="rounded bg-zinc-950 px-2 py-0.5 text-xs text-sky-300">
+                                {approval.tool_name}
+                            </code>
+                        </div>
+                        <pre className="mt-2 overflow-x-auto rounded-xl bg-zinc-950 p-2.5 text-xs text-zinc-300">
+                            {approval.tool_args_json}
+                        </pre>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <Form action={`/approvals/${approval.id}/decision`} method="post">
+                                {({ processing }) => (
+                                    <>
+                                        <input type="hidden" name="decision" value="approved" />
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                                        >
+                                            Approve Once
+                                        </button>
+                                    </>
+                                )}
+                            </Form>
+                            <Form action={`/approvals/${approval.id}/decision`} method="post">
+                                {({ processing }) => (
+                                    <>
+                                        <input type="hidden" name="decision" value="always_allow" />
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+                                        >
+                                            Always Allow
+                                        </button>
+                                    </>
+                                )}
+                            </Form>
+                            <Form action={`/approvals/${approval.id}/decision`} method="post">
+                                {({ processing }) => (
+                                    <>
+                                        <input type="hidden" name="decision" value="denied" />
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-zinc-700 disabled:opacity-50"
+                                        >
+                                            Deny
+                                        </button>
+                                    </>
+                                )}
+                            </Form>
+                        </div>
+                    </div>
+                ))}
 
                 {streamingText && (
                     <div className="flex flex-col items-start">

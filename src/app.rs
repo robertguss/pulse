@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use crate::agent::llm::LlmRouter;
+use crate::agent::mcp::McpManager;
 use crate::agent::memory::MemoryStore;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
@@ -16,6 +17,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|services| {
             services.singleton(async |_app| Ok(LlmRouter::new()));
             services.singleton(async |_app| Ok(MemoryStore::new(MemoryStore::default_root())));
+            services.singleton(async |_app| Ok(McpManager::new()));
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

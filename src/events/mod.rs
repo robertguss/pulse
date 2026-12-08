@@ -7,6 +7,7 @@ use crate::models::ApprovalStatus;
 pub struct ApprovalRequested {
     pub approval_id: i64,
     pub bot_id: i64,
+    pub thread_id: Option<i64>,
     pub tool_name: String,
     pub tool_args_json: String,
 }
@@ -16,6 +17,7 @@ pub struct ApprovalRequested {
 pub struct ApprovalResolved {
     pub approval_id: i64,
     pub bot_id: i64,
+    pub thread_id: Option<i64>,
     pub tool_name: String,
     pub status: ApprovalStatus,
 }
@@ -26,6 +28,14 @@ pub struct ThreadDelta {
     pub thread_id: i64,
     pub bot_id: i64,
     pub delta: String,
+}
+
+#[derive(Event)]
+#[event(broadcast(private = "pulse.workspace", immediately))]
+pub struct ThreadToolCompleted {
+    pub thread_id: i64,
+    pub bot_id: i64,
+    pub tool_name: String,
 }
 
 #[derive(Event)]

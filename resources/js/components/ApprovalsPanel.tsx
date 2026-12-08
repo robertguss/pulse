@@ -92,7 +92,7 @@ export function ApprovalsPanel({ bot, approvals }: ApprovalsPanelProps) {
                                 </pre>
 
                                 {approval.status === 'pending' && (
-                                    <div className="mt-3 flex items-center gap-2">
+                                    <div className="mt-3 flex flex-wrap items-center gap-2">
                                         <Form action={`/approvals/${approval.id}/decision`} method="post">
                                             {({ processing }) => (
                                                 <>
@@ -102,7 +102,21 @@ export function ApprovalsPanel({ bot, approvals }: ApprovalsPanelProps) {
                                                         disabled={processing}
                                                         className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
                                                     >
-                                                        Approve
+                                                        Approve Once
+                                                    </button>
+                                                </>
+                                            )}
+                                        </Form>
+                                        <Form action={`/approvals/${approval.id}/decision`} method="post">
+                                            {({ processing }) => (
+                                                <>
+                                                    <input type="hidden" name="decision" value="always_allow" />
+                                                    <button
+                                                        type="submit"
+                                                        disabled={processing}
+                                                        className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:opacity-50"
+                                                    >
+                                                        Always Allow
                                                     </button>
                                                 </>
                                             )}

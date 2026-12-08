@@ -37,6 +37,7 @@ interface Props {
     approvals: Approval[];
     providerKeys: ProviderKeySummary[];
     mcpInstances: McpInstanceSummary[];
+    mcpSecretKeys: Record<number, string[]>;
     pushSubscriptions: PushSubscriptionSummary[];
     botGrants: BotMcpGrant[];
     toolPolicies: ToolPolicy[];
@@ -68,6 +69,7 @@ export default function Dashboard({
     approvals,
     providerKeys,
     mcpInstances,
+    mcpSecretKeys,
     pushSubscriptions,
     botGrants,
     toolPolicies,
@@ -479,6 +481,7 @@ export default function Dashboard({
                         <IntegrationsPanel
                             bot={activeBot}
                             mcpInstances={mcpInstances}
+                            mcpSecretKeys={mcpSecretKeys}
                             botGrants={botGrants}
                             toolPolicies={toolPolicies}
                             allBuiltins={allBuiltins}

@@ -1,5 +1,6 @@
 import { Form, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { MarkdownMessage } from '@/components/MarkdownMessage';
 import { formatUsdMicros, type Approval, type Bot, type Message, type Thread } from '@/types/pulse';
 
 interface ChatPanelProps {
@@ -260,17 +261,29 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
                     return (
                         <div key={message.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                             <div
-                                className={`max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                                className={`max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                                     isUser
-                                        ? 'bg-white text-zinc-950'
+                                        ? 'whitespace-pre-wrap bg-white text-zinc-950'
                                         : message.error_text
-                                          ? 'border border-rose-500/40 bg-rose-500/10 text-rose-200'
+                                          ? 'whitespace-pre-wrap border border-rose-500/40 bg-rose-500/10 text-rose-200'
                                           : 'border border-zinc-800 bg-zinc-950 text-zinc-100'
                                 }`}
                             >
-                                {message.error_text ? message.error_text : message.content_md}
+                                {message.error_text ? (
+                                    message.error_text
+                                ) : isUser ? (
+                                    message.content_md
+                                ) : message.content_md ? (
+                                    <MarkdownMessage content={message.content_md} />
+                                ) : null}
                                 {parsedCalls.length > 0 && (
-                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                    <div
+                                        className={
+                                            message.content_md
+                                                ? 'mt-2 flex flex-wrap gap-1.5'
+                                                : 'flex flex-wrap gap-1.5'
+                                        }
+                                    >
                                         {parsedCalls.map((call) => (
                                             <code
                                                 key={call.id}
@@ -370,9 +383,9 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
 
                 {streamingText && (
                     <div className="flex flex-col items-start">
-                        <div className="max-w-3xl rounded-2xl border border-sky-500/30 bg-zinc-950 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-zinc-100">
-                            {streamingText}
-                            <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-sky-400 align-middle" />
+                        <div className="max-w-3xl rounded-2xl border border-sky-500/30 bg-zinc-950 px-4 py-3 text-sm leading-relaxed text-zinc-100">
+                            <MarkdownMessage content={streamingText} />
+                            <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-sky-400 align-middle" />
                         </div>
                     </div>
                 )}

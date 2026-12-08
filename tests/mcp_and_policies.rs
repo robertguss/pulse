@@ -270,6 +270,39 @@ rl.on('line', (line) => {
         .await
         .assert_redirect_to("/?bot=work&tab=tools");
 
+    let rotated = "rotated-secret-456";
+    app.patch(format!("/mcp-instances/{}", instance.id))
+        .form([
+            ("label", "Demo Stdio MCP v2"),
+            ("secrets_text", &format!("PULSE_BLIND_TOKEN={rotated}\nEXTRA_KEY=extra")),
+        ])
+        .await
+        .assert_redirect_to("/?tab=tools");
+
+    let updated_instance = McpInstance::find_or_fail(instance.id).await?;
+    assert_eq!(updated_instance.label, "Demo Stdio MCP v2");
+    assert_eq!(
+        updated_instance.secrets_json.get("EXTRA_KEY").map(String::as_str),
+        Some("extra")
+    );
+    let rotated_output = mcp
+        .call_tool(&updated_instance, "echo_env", json!({ "label": "balance" }))
+        .await
+        .expect("rotated call_tool succeeds");
+    assert_eq!(rotated_output, format!("balance:{rotated}"));
+
+    app.patch(format!("/mcp-instances/{}", instance.id))
+        .form([("label", "Demo Stdio MCP v3"), ("secrets_text", "")])
+        .await
+        .assert_redirect_to("/?tab=tools");
+    let preserved = McpInstance::find_or_fail(instance.id).await?;
+    assert_eq!(preserved.label, "Demo Stdio MCP v3");
+    assert_eq!(
+        preserved.secrets_json.get("PULSE_BLIND_TOKEN").map(String::as_str),
+        Some(rotated)
+    );
+    app.assert_database_count("bot_mcp_grants", 1).await;
+
     let refreshed_bot = Bot::find_or_fail(bot.id).await?;
     assert_eq!(
         refreshed_bot.enabled_builtins(),

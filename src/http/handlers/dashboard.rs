@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::container::Inject;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -104,6 +106,11 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
         _ => "chat".to_owned(),
     };
 
+    let mcp_secret_keys: BTreeMap<i64, Vec<String>> = mcp_instances
+        .iter()
+        .map(|instance| (instance.id, instance.secrets_json.keys().cloned().collect()))
+        .collect();
+
     Ok(inertia::render(
         "Dashboard",
         props! {
@@ -118,6 +125,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             approvals,
             providerKeys => provider_keys,
             mcpInstances => mcp_instances,
+            mcpSecretKeys => mcp_secret_keys,
             pushSubscriptions => push_subscriptions,
             botGrants => bot_grants,
             toolPolicies => tool_policies,

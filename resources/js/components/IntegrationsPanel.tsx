@@ -5,15 +5,24 @@ import type { Bot, BotMcpGrant, DiscoveredTool, McpInstanceSummary, ToolPolicy, 
 interface IntegrationsPanelProps {
     bot: Bot | null;
     mcpInstances: McpInstanceSummary[];
+    mcpSecretKeys: Record<number, string[]>;
     botGrants: BotMcpGrant[];
     toolPolicies: ToolPolicy[];
     allBuiltins: string[];
 }
 
-export function IntegrationsPanel({ bot, mcpInstances, botGrants, toolPolicies, allBuiltins }: IntegrationsPanelProps) {
+export function IntegrationsPanel({
+    bot,
+    mcpInstances,
+    mcpSecretKeys,
+    botGrants,
+    toolPolicies,
+    allBuiltins,
+}: IntegrationsPanelProps) {
     const [discoveries, setDiscoveries] = useState<
         Record<number, { loading: boolean; tools: DiscoveredTool[]; error?: string }>
     >({});
+    const [editingInstanceId, setEditingInstanceId] = useState<number | null>(null);
 
     const enabledBuiltins: string[] = (() => {
         if (!bot) return [];
@@ -146,6 +155,8 @@ export function IntegrationsPanel({ bot, mcpInstances, botGrants, toolPolicies, 
                     ) : (
                         mcpInstances.map((instance) => {
                             const disc = discoveries[instance.id];
+                            const storedKeys = mcpSecretKeys[instance.id] ?? [];
+                            const isEditing = editingInstanceId === instance.id;
 
                             return (
                                 <div
@@ -154,7 +165,7 @@ export function IntegrationsPanel({ bot, mcpInstances, botGrants, toolPolicies, 
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="min-w-0">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <span className="truncate text-sm font-medium text-white">
                                                     {instance.label}
                                                 </span>
@@ -164,12 +175,28 @@ export function IntegrationsPanel({ bot, mcpInstances, botGrants, toolPolicies, 
                                                 <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400 uppercase">
                                                     {instance.transport}
                                                 </span>
+                                                {storedKeys.length > 0 ? (
+                                                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                                                        keys: {storedKeys.join(', ')}
+                                                    </span>
+                                                ) : (
+                                                    <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-500">
+                                                        no secrets
+                                                    </span>
+                                                )}
                                             </div>
                                             <p className="mt-0.5 truncate text-xs text-zinc-500">
                                                 {instance.command_or_url}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingInstanceId(isEditing ? null : instance.id)}
+                                                className="rounded-lg bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 transition hover:bg-zinc-700"
+                                            >
+                                                {isEditing ? 'Close' : 'Edit / Keys'}
+                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={() => discoverTools(instance.id)}
@@ -187,6 +214,52 @@ export function IntegrationsPanel({ bot, mcpInstances, botGrants, toolPolicies, 
                                             </button>
                                         </div>
                                     </div>
+
+                                    {isEditing && (
+                                        <Form
+                                            action={`/mcp-instances/${instance.id}`}
+                                            method="patch"
+                                            onSuccess={() => setEditingInstanceId(null)}
+                                            className="mt-3 flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3"
+                                        >
+                                            {({ errors, processing }) => (
+                                                <>
+                                                    <div className="grid gap-2 sm:grid-cols-2">
+                                                        <input
+                                                            name="label"
+                                                            defaultValue={instance.label}
+                                                            required
+                                                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                                                        />
+                                                        <input
+                                                            name="command_or_url"
+                                                            defaultValue={instance.command_or_url}
+                                                            required
+                                                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                                                        />
+                                                    </div>
+                                                    <textarea
+                                                        name="secrets_text"
+                                                        rows={2}
+                                                        placeholder="Add or rotate encrypted env vars / HTTP headers (e.g. x-api-key=YOUR_KEY). Leave blank to keep existing secrets."
+                                                        className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
+                                                    />
+                                                    {errors.secrets_text && (
+                                                        <p className="text-xs text-rose-400">{errors.secrets_text}</p>
+                                                    )}
+                                                    <div className="flex justify-end">
+                                                        <button
+                                                            type="submit"
+                                                            disabled={processing}
+                                                            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+                                                        >
+                                                            {processing ? 'Saving...' : 'Save Changes'}
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </Form>
+                                    )}
 
                                     {disc?.error && <p className="mt-2 text-xs text-rose-400">{disc.error}</p>}
 

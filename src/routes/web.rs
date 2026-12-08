@@ -17,6 +17,7 @@ pub fn routes(route: &mut Router) {
     route.post("/bots/{bot}/tool-policies", tool_policies::store);
     route.delete("/tool-policies/{policy}", tool_policies::destroy);
     route.post("/mcp-instances", mcp_instances::store);
+    route.patch("/mcp-instances/{mcp_instance}", mcp_instances::update);
     route.delete("/mcp-instances/{mcp_instance}", mcp_instances::destroy);
     route.post("/bots/{bot}/routines", routines::store);
     route.patch("/routines/{routine}", routines::update);

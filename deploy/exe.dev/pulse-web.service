@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=exedev
+Group=exedev
 WorkingDirectory=/opt/pulse
 ExecStart=/opt/pulse/target/release/pulse serve --host 127.0.0.1 --port 8000
 Restart=always

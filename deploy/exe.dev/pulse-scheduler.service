@@ -4,6 +4,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+User=exedev
+Group=exedev
 WorkingDirectory=/opt/pulse
 ExecStart=/opt/pulse/target/release/pulse schedule:run
 NoNewPrivileges=true

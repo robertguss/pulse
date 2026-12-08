@@ -149,6 +149,13 @@ export interface Routine {
     updated_at: string;
 }
 
+export interface PushSubscriptionSummary {
+    id: number;
+    device_label: string;
+    endpoint: string;
+    created_at: string;
+}
+
 export type WorkspaceTab = 'chat' | 'routines' | 'memory' | 'tools' | 'approvals' | 'settings';
 
 export function formatUsdMicros(micros: number): string {

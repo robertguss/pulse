@@ -6,7 +6,9 @@ use laravel::task;
 use crate::agent::memory::MemoryStore;
 use crate::agent::spend::summarize_spend;
 use crate::agent::tools::ALL_BUILTIN_TOOLS;
-use crate::models::{Approval, Bot, BotMcpGrant, McpInstance, Message, ProviderKey, Routine, Thread, ToolPolicy};
+use crate::models::{
+    Approval, Bot, BotMcpGrant, McpInstance, Message, ProviderKey, PushSubscription, Routine, Thread, ToolPolicy,
+};
 
 #[laravel::query]
 pub struct DashboardQuery {
@@ -16,7 +18,7 @@ pub struct DashboardQuery {
 }
 
 pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemoryStore>) -> laravel::Result<Page> {
-    let (bots, approvals, provider_keys, mcp_instances, spend, user_md) = task::try_join!(
+    let (bots, approvals, provider_keys, mcp_instances, push_subscriptions, spend, user_md) = task::try_join!(
         Bot::query().order_by(Bot::id.asc()).get(),
         Approval::query()
             .with(Approval::bot)
@@ -25,6 +27,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             .get(),
         ProviderKey::query().order_by(ProviderKey::id.desc()).get(),
         McpInstance::query().order_by(McpInstance::id.asc()).get(),
+        PushSubscription::query().order_by(PushSubscription::id.desc()).get(),
         summarize_spend(),
         async { memory.read_user_md().await.map_err(laravel::Error::from) },
     )?;
@@ -115,6 +118,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             approvals,
             providerKeys => provider_keys,
             mcpInstances => mcp_instances,
+            pushSubscriptions => push_subscriptions,
             botGrants => bot_grants,
             toolPolicies => tool_policies,
             allBuiltins => ALL_BUILTIN_TOOLS,

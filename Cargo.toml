@@ -10,16 +10,20 @@ name = "app"
 
 [dependencies]
 cronexpr = "1.7"
+ct-codecs = "1.1"
 futures-util = "0.3"
+getrandom = "0.4"
 http = "1"
 laravel-rust = { version = "0.2", features = ["database-sqlite", "reverb"] }
 mimalloc = "0.1"
+p256 = "0.14"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
 rmcp = { version = "3.12", default-features = false, features = [
     "client",
     "transport-child-process",
     "transport-streamable-http-client-reqwest",
 ] }
+sad-web-push = { version = "0.12", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

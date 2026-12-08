@@ -1,0 +1,16 @@
+[Unit]
+Description=Pulse Queue and Workflow Worker
+After=network-online.target pulse-reverb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pulse
+ExecStart=/opt/pulse/target/release/pulse queue:work
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

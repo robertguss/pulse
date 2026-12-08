@@ -3,7 +3,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     approval_decisions, approvals, bot_builtins, bot_mcp_grants, bot_memory, bots, dashboard, mcp_instances, messages,
-    provider_keys, routine_runs, routines, threads, tool_policies, user_memory,
+    provider_keys, push_subscriptions, routine_runs, routines, threads, tool_policies, user_memory,
 };
 
 pub fn routes(route: &mut Router) {
@@ -28,6 +28,9 @@ pub fn routes(route: &mut Router) {
     route.put("/memory/user", user_memory::update);
     route.post("/providers", provider_keys::store);
     route.delete("/providers/{provider_key}", provider_keys::destroy);
+    route.post("/push-subscriptions", push_subscriptions::store);
+    route.post("/push-subscriptions/test", push_subscriptions::test);
+    route.delete("/push-subscriptions/{push_subscription}", push_subscriptions::destroy);
     route.post("/approvals", approvals::store);
     route.post("/approvals/{approval}/decision", approval_decisions::store);
 

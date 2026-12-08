@@ -1,12 +1,27 @@
 import { Form, router } from '@inertiajs/react';
-import { formatUsdMicros, type ProviderKeySummary, type SpendSummary } from '@/types/pulse';
+import { PushNotificationsCard } from '@/components/PushNotificationsCard';
+import {
+    formatUsdMicros,
+    type ProviderKeySummary,
+    type PushSubscriptionSummary,
+    type SpendSummary,
+} from '@/types/pulse';
 
 interface SettingsPanelProps {
     providerKeys: ProviderKeySummary[];
+    pushSubscriptions: PushSubscriptionSummary[];
+    vapidPublicKey: string | null;
+    ownerEmail: string | null;
     spend: SpendSummary;
 }
 
-export function SettingsPanel({ providerKeys, spend }: SettingsPanelProps) {
+export function SettingsPanel({
+    providerKeys,
+    pushSubscriptions,
+    vapidPublicKey,
+    ownerEmail,
+    spend,
+}: SettingsPanelProps) {
     return (
         <div className="grid gap-5 lg:grid-cols-2">
             <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
@@ -144,6 +159,12 @@ export function SettingsPanel({ providerKeys, spend }: SettingsPanelProps) {
                     ))}
                 </div>
             </section>
+
+            <PushNotificationsCard
+                pushSubscriptions={pushSubscriptions}
+                vapidPublicKey={vapidPublicKey}
+                ownerEmail={ownerEmail}
+            />
         </div>
     );
 }

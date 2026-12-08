@@ -1,3 +1,5 @@
+pub mod vapid_keys;
+
 use laravel::schedule::{self, Schedule};
 
 use crate::agent::routines::dispatch_due_routines;

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Pulse Routine Scheduler Every Minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=2s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

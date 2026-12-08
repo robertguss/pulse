@@ -1,8 +1,9 @@
 use laravel::event::Event;
+use laravel::queue::Queueable;
 
 use crate::models::ApprovalStatus;
 
-#[derive(Event)]
+#[derive(Event, Queueable)]
 #[event(broadcast(private = "pulse.workspace", immediately))]
 pub struct ApprovalRequested {
     pub approval_id: i64,
@@ -38,7 +39,7 @@ pub struct ThreadToolCompleted {
     pub tool_name: String,
 }
 
-#[derive(Event)]
+#[derive(Event, Queueable)]
 #[event(broadcast(private = "pulse.workspace", immediately))]
 pub struct ThreadCompleted {
     pub thread_id: i64,

@@ -39,6 +39,7 @@ async fn api_health_reports_database_counts(app: Application) -> laravel::Result
         "providers": 1,
         "mcp_instances": 0,
         "routines": 1,
+        "push_subscriptions": 0,
     }));
 
     Ok(())

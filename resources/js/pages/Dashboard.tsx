@@ -16,6 +16,7 @@ import {
     type McpInstanceSummary,
     type Message,
     type ProviderKeySummary,
+    type PushSubscriptionSummary,
     type Routine,
     type SearchHit,
     type SpendSummary,
@@ -36,6 +37,7 @@ interface Props {
     approvals: Approval[];
     providerKeys: ProviderKeySummary[];
     mcpInstances: McpInstanceSummary[];
+    pushSubscriptions: PushSubscriptionSummary[];
     botGrants: BotMcpGrant[];
     toolPolicies: ToolPolicy[];
     allBuiltins: string[];
@@ -66,15 +68,21 @@ export default function Dashboard({
     approvals,
     providerKeys,
     mcpInstances,
+    pushSubscriptions,
     botGrants,
     toolPolicies,
     allBuiltins,
     spend,
     activeTab,
 }: Props) {
-    const page = usePage<{ status?: string | null }>();
+    const page = usePage<{
+        status?: string | null;
+        ownerEmail?: string | null;
+        vapidPublicKey?: string | null;
+    }>();
     const connectionStatus = useConnectionStatus();
     const [tab, setTab] = useState<WorkspaceTab>(activeTab);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [showNewBotForm, setShowNewBotForm] = useState(false);
     const [streamingText, setStreamingText] = useState('');
     const [isStreaming, setIsStreaming] = useState(false);
@@ -151,12 +159,37 @@ export default function Dashboard({
         <>
             <Head title={activeBot ? `${activeBot.name} · Pulse` : 'Pulse'} />
             <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100 md:flex-row">
-                <aside className="flex w-full shrink-0 flex-col gap-4 border-b border-zinc-800 bg-zinc-900/70 p-4 md:w-76 md:border-r md:border-b-0">
+                <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/90 px-4 py-3 md:hidden">
+                    <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen((open) => !open)}
+                        className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-200"
+                    >
+                        {mobileMenuOpen ? 'Close' : 'Bots & Threads'}
+                    </button>
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                        <span>{activeBot?.avatar_emoji ?? '🤖'}</span>
+                        <span>{activeBot?.name ?? 'Pulse'}</span>
+                    </div>
+                    <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${statusBadgeClass}`}
+                    >
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        {connectionStatus}
+                    </span>
+                </header>
+
+                <aside
+                    className={`${
+                        mobileMenuOpen ? 'flex' : 'hidden'
+                    } w-full shrink-0 flex-col gap-4 border-b border-zinc-800 bg-zinc-900/70 p-4 md:flex md:w-76 md:border-r md:border-b-0`}
+                >
                     <div className="flex items-center justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                             <h1 className="text-lg font-semibold tracking-tight text-white">Pulse</h1>
-                            <p className="text-xs text-zinc-400">
+                            <p className="truncate text-xs text-zinc-400">
                                 Spend: {formatUsdMicros(spend.total_cost_usd_micros)}
+                                {page.props.ownerEmail ? ` · ${page.props.ownerEmail}` : ''}
                             </p>
                         </div>
                         <span
@@ -281,6 +314,7 @@ export default function Dashboard({
                                     <Link
                                         key={bot.id}
                                         href={`/?bot=${bot.slug}&tab=${tab}`}
+                                        onClick={() => setMobileMenuOpen(false)}
                                         className={`flex items-start gap-2.5 rounded-xl px-3 py-2 text-left transition ${
                                             active
                                                 ? 'bg-zinc-800 text-white ring-1 ring-zinc-700'
@@ -327,6 +361,7 @@ export default function Dashboard({
                                         <Link
                                             key={item.id}
                                             href={`/?bot=${activeBot.slug}&thread=${item.id}&tab=chat`}
+                                            onClick={() => setMobileMenuOpen(false)}
                                             className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition ${
                                                 selected
                                                     ? 'bg-zinc-800 text-white'
@@ -428,7 +463,15 @@ export default function Dashboard({
 
                     {tab === 'approvals' && <ApprovalsPanel bot={activeBot} approvals={approvals} />}
 
-                    {tab === 'settings' && <SettingsPanel providerKeys={providerKeys} spend={spend} />}
+                    {tab === 'settings' && (
+                        <SettingsPanel
+                            providerKeys={providerKeys}
+                            pushSubscriptions={pushSubscriptions}
+                            vapidPublicKey={page.props.vapidPublicKey ?? null}
+                            ownerEmail={page.props.ownerEmail ?? null}
+                            spend={spend}
+                        />
+                    )}
                 </main>
             </div>
         </>

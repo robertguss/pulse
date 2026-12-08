@@ -1,0 +1,16 @@
+[Unit]
+Description=Pulse Reverb WebSocket Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pulse
+ExecStart=/opt/pulse/target/release/pulse reverb:start
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

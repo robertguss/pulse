@@ -1,0 +1,10 @@
+[Unit]
+Description=Pulse Routine Scheduler Tick
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/pulse
+ExecStart=/opt/pulse/target/release/pulse schedule:run
+NoNewPrivileges=true
+PrivateTmp=true

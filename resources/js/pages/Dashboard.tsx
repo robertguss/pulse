@@ -1,6 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus, useEcho } from '@laravel/echo-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApprovalsPanel } from '@/components/ApprovalsPanel';
 import { ChatPanel } from '@/components/ChatPanel';
 import { IntegrationsPanel } from '@/components/IntegrationsPanel';
@@ -88,6 +88,8 @@ export default function Dashboard({
     const [isStreaming, setIsStreaming] = useState(false);
     const [searchText, setSearchText] = useState('');
     const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+    const activeThreadIdRef = useRef<number | null>(activeThread?.id ?? null);
+    activeThreadIdRef.current = activeThread?.id ?? null;
 
     useEffect(() => {
         setTab(activeTab);
@@ -97,6 +99,18 @@ export default function Dashboard({
         setStreamingText('');
         setIsStreaming(activeThread?.status === 'running');
     }, [activeThread?.id, activeThread?.status, messages.length]);
+
+    useEffect(() => {
+        if (activeThread?.status !== 'running') {
+            return;
+        }
+
+        const interval = setInterval(() => {
+            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
+        }, 2500);
+
+        return () => clearInterval(interval);
+    }, [activeThread?.id, activeThread?.status]);
 
     useEffect(() => {
         const trimmed = searchText.trim();
@@ -129,22 +143,32 @@ export default function Dashboard({
         router.reload({ only: ['threads', 'routines'] });
     });
 
-    useEcho<ThreadDeltaEvent>('pulse.workspace', 'ThreadDelta', (event) => {
-        if (activeThread && event.thread_id === activeThread.id) {
-            setIsStreaming(true);
-            setStreamingText((prev) => prev + event.delta);
-        }
-    });
+    useEcho<ThreadDeltaEvent>(
+        'pulse.workspace',
+        'ThreadDelta',
+        (event) => {
+            if (activeThreadIdRef.current !== null && event.thread_id === activeThreadIdRef.current) {
+                setIsStreaming(true);
+                setStreamingText((prev) => prev + event.delta);
+            }
+        },
+        [activeThread?.id],
+    );
 
-    useEcho<ThreadDoneEvent>('pulse.workspace', ['ThreadToolCompleted', 'ThreadCompleted', 'ThreadFailed'], (event) => {
-        if (activeThread && event.thread_id === activeThread.id) {
-            setIsStreaming(false);
-            setStreamingText('');
-            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
-        } else {
-            router.reload({ only: ['threads', 'spend'] });
-        }
-    });
+    useEcho<ThreadDoneEvent>(
+        'pulse.workspace',
+        ['ThreadToolCompleted', 'ThreadCompleted', 'ThreadFailed'],
+        (event) => {
+            if (activeThreadIdRef.current === null || event.thread_id === activeThreadIdRef.current) {
+                setIsStreaming(false);
+                setStreamingText('');
+                router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
+            } else {
+                router.reload({ only: ['threads', 'spend'] });
+            }
+        },
+        [activeThread?.id],
+    );
 
     const pendingApprovals = approvals.filter((item) => item.status === 'pending').length;
     const threadPendingApprovals = activeThread
@@ -290,7 +314,7 @@ export default function Dashboard({
                                         </select>
                                         <input
                                             name="default_model"
-                                            defaultValue="anthropic/claude-sonnet-4"
+                                            defaultValue="anthropic/claude-sonnet-5.5"
                                             required
                                             className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-zinc-600 focus:outline-none"
                                         />

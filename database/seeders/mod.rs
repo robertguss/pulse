@@ -18,7 +18,7 @@ pub async fn database() -> laravel::Result<()> {
             "Manages Slack, Notion, Google Workspace, and GitHub for work.",
             "💼",
             "openrouter",
-            "anthropic/claude-sonnet-4",
+            "anthropic/claude-sonnet-5.5",
             r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
@@ -27,7 +27,7 @@ pub async fn database() -> laravel::Result<()> {
             "Read-only visibility into Mercury and budgeting for cashflow and debt tracking.",
             "💰",
             "openrouter",
-            "anthropic/claude-sonnet-4",
+            "anthropic/claude-sonnet-5.5",
             r#"["memory_read","memory_write"]"#,
         ),
         (
@@ -36,7 +36,7 @@ pub async fn database() -> laravel::Result<()> {
             "Triages personal Google email, calendar, and everyday logistics.",
             "📬",
             "openrouter",
-            "google/gemini-2.5-flash",
+            "google/gemini-3.8-flash",
             r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
@@ -45,7 +45,7 @@ pub async fn database() -> laravel::Result<()> {
             "Runs scheduled digests and deep web research with cited sources.",
             "🔎",
             "openrouter",
-            "google/gemini-2.5-flash",
+            "google/gemini-3.8-flash",
             r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
         (
@@ -54,7 +54,7 @@ pub async fn database() -> laravel::Result<()> {
             "Helps with personal projects, repos, notes, and engineering tasks.",
             "🛠️",
             "openrouter",
-            "anthropic/claude-sonnet-4",
+            "anthropic/claude-sonnet-5.5",
             r#"["memory_read","memory_write","workspace_list","workspace_read","workspace_write"]"#,
         ),
     ];

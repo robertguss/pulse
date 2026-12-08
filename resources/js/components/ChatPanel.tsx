@@ -123,48 +123,101 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
             </header>
 
             {showModelConfig && (
-                <Form
-                    action={`/threads/${thread.id}`}
-                    method="patch"
-                    onSuccess={() => setShowModelConfig(false)}
-                    className="grid gap-2 border-b border-zinc-800 bg-zinc-950/80 p-3 sm:grid-cols-4"
-                >
-                    {({ processing }) => (
-                        <>
-                            <input
-                                name="title"
-                                defaultValue={thread.title}
-                                placeholder="Thread title"
-                                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
-                            />
-                            <select
-                                name="provider_override"
-                                defaultValue={thread.provider_override ?? ''}
-                                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
-                            >
-                                <option value="">Default ({bot.default_provider})</option>
-                                <option value="openrouter">OpenRouter</option>
-                                <option value="anthropic">Anthropic</option>
-                                <option value="openai">OpenAI</option>
-                                <option value="google">Google Gemini</option>
-                                <option value="custom">Custom OpenAI-compatible</option>
-                            </select>
-                            <input
-                                name="model_override"
-                                defaultValue={thread.model_override ?? ''}
-                                placeholder={`Default (${bot.default_model})`}
-                                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
-                            />
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
-                            >
-                                {processing ? 'Saving...' : 'Save Thread'}
-                            </button>
-                        </>
-                    )}
-                </Form>
+                <div className="flex flex-col gap-2.5 border-b border-zinc-800 bg-zinc-950/80 p-3">
+                    <datalist id="pulse-model-suggestions">
+                        <option value="anthropic/claude-sonnet-5.5" />
+                        <option value="anthropic/claude-opus-5.5" />
+                        <option value="anthropic/claude-haiku-5.5" />
+                        <option value="google/gemini-3.8-flash" />
+                        <option value="google/gemini-3.5-flash-lite" />
+                        <option value="openai/gpt-5.6-luna-pro" />
+                        <option value="openai/gpt-5.5-pro" />
+                    </datalist>
+
+                    <Form
+                        action={`/threads/${thread.id}`}
+                        method="patch"
+                        onSuccess={() => setShowModelConfig(false)}
+                        className="grid gap-2 sm:grid-cols-4"
+                    >
+                        {({ processing }) => (
+                            <>
+                                <input
+                                    name="title"
+                                    defaultValue={thread.title}
+                                    placeholder="Thread title"
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                                />
+                                <select
+                                    name="provider_override"
+                                    defaultValue={thread.provider_override ?? ''}
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                                >
+                                    <option value="">Default ({bot.default_provider})</option>
+                                    <option value="openrouter">OpenRouter</option>
+                                    <option value="anthropic">Anthropic</option>
+                                    <option value="openai">OpenAI</option>
+                                    <option value="google">Google Gemini</option>
+                                    <option value="custom">Custom OpenAI-compatible</option>
+                                </select>
+                                <input
+                                    name="model_override"
+                                    list="pulse-model-suggestions"
+                                    defaultValue={thread.model_override ?? ''}
+                                    placeholder={`Override (${bot.default_model})`}
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+                                >
+                                    {processing ? 'Saving...' : 'Save Thread'}
+                                </button>
+                            </>
+                        )}
+                    </Form>
+
+                    <Form
+                        action={`/bots/${bot.id}`}
+                        method="patch"
+                        onSuccess={() => setShowModelConfig(false)}
+                        className="grid gap-2 border-t border-zinc-800/80 pt-2.5 sm:grid-cols-4"
+                    >
+                        {({ processing }) => (
+                            <>
+                                <div className="flex items-center text-[11px] font-medium text-zinc-400">
+                                    Bot default ({bot.name})
+                                </div>
+                                <select
+                                    name="default_provider"
+                                    defaultValue={bot.default_provider}
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                                >
+                                    <option value="openrouter">OpenRouter</option>
+                                    <option value="anthropic">Anthropic</option>
+                                    <option value="openai">OpenAI</option>
+                                    <option value="google">Google Gemini</option>
+                                    <option value="custom">Custom OpenAI-compatible</option>
+                                </select>
+                                <input
+                                    name="default_model"
+                                    list="pulse-model-suggestions"
+                                    defaultValue={bot.default_model}
+                                    required
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-50"
+                                >
+                                    {processing ? 'Saving...' : 'Save Bot Default'}
+                                </button>
+                            </>
+                        )}
+                    </Form>
+                </div>
             )}
 
             <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">

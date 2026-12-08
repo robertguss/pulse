@@ -62,6 +62,18 @@ async fn creating_a_bot_persists_it_and_redirects_to_bot(app: Application) -> la
     )
     .await;
 
+    let bot = Bot::query().first().await?.expect("bot exists");
+    app.patch(format!("/bots/{}", bot.id))
+        .form([
+            ("default_provider", "openrouter"),
+            ("default_model", "anthropic/claude-sonnet-5.5"),
+        ])
+        .await
+        .assert_redirect_to("/?bot=work");
+
+    let updated = Bot::find_or_fail(bot.id).await?;
+    assert_eq!(updated.default_model, "anthropic/claude-sonnet-5.5");
+
     Ok(())
 }
 

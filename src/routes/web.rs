@@ -9,6 +9,7 @@ use crate::http::handlers::{
 pub fn routes(route: &mut Router) {
     route.get("/", dashboard::index);
     route.post("/bots", bots::store);
+    route.patch("/bots/{bot}", bots::update);
     route.put("/bots/{bot}/memory", bot_memory::update);
     route.put("/bots/{bot}/builtins", bot_builtins::update);
     route.post("/bots/{bot}/mcp-grants", bot_mcp_grants::store);

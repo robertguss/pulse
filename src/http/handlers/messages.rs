@@ -1,0 +1,60 @@
+use laravel::model::{create, update};
+use laravel::prelude::*;
+
+use crate::jobs::RunChatTurn;
+use crate::models::{Bot, Message, MessageRole, Thread, ThreadStatus};
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreMessage {
+    #[validate(required, max_length(32000))]
+    pub content_md: String,
+}
+
+pub async fn store(mut thread: Thread, Valid(input): Valid<StoreMessage>) -> laravel::Result<Redirect> {
+    let bot = Bot::find_or_fail(thread.bot_id).await?;
+
+    create!(Message {
+        thread_id: thread.id,
+        role: MessageRole::User,
+        content_md: input.content_md.clone(),
+        provider: None::<String>,
+        model: None::<String>,
+        input_tokens: 0,
+        cached_tokens: 0,
+        output_tokens: 0,
+        cost_usd_micros: 0,
+        error_text: None::<String>,
+    })
+    .await?;
+
+    let next_title = if thread.title == "New chat" {
+        derive_thread_title(&input.content_md)
+    } else {
+        thread.title.clone()
+    };
+
+    update!(thread {
+        title: next_title,
+        status: ThreadStatus::Running,
+        last_message_at: Some(laravel::now()),
+    })
+    .await?;
+
+    RunChatTurn { thread_id: thread.id }.dispatch().await?;
+
+    Ok(Redirect::to(format!("/?bot={}&thread={}", bot.slug, thread.id)))
+}
+
+fn derive_thread_title(prompt: &str) -> String {
+    let first_line = prompt.lines().next().unwrap_or(prompt).trim();
+    let mut chars = first_line.chars();
+    let title: String = chars.by_ref().take(56).collect();
+    if chars.next().is_some() {
+        format!("{title}...")
+    } else if title.is_empty() {
+        "New chat".to_owned()
+    } else {
+        title
+    }
+}

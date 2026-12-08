@@ -1,17 +1,103 @@
+use laravel::container::Inject;
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
 use laravel::task;
 
-use crate::models::{Approval, Bot};
+use crate::agent::memory::MemoryStore;
+use crate::agent::spend::summarize_spend;
+use crate::models::{Approval, Bot, Message, ProviderKey, Thread};
 
-pub async fn index() -> laravel::Result<Page> {
-    let (bots, approvals) = task::try_join!(
+#[laravel::query]
+pub struct DashboardQuery {
+    pub bot: Option<String>,
+    pub thread: Option<i64>,
+    pub tab: Option<String>,
+}
+
+pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemoryStore>) -> laravel::Result<Page> {
+    let (bots, approvals, provider_keys, spend, user_md) = task::try_join!(
         Bot::query().order_by(Bot::id.asc()).get(),
         Approval::query()
             .with(Approval::bot)
             .order_by(Approval::id.desc())
             .limit(25)
             .get(),
+        ProviderKey::query().order_by(ProviderKey::id.desc()).get(),
+        summarize_spend(),
+        async { memory.read_user_md().await.map_err(laravel::Error::from) },
     )?;
 
-    Ok(inertia::render("Dashboard", props! { bots, approvals }))
+    let active_bot = query
+        .bot
+        .as_deref()
+        .and_then(|slug| bots.iter().find(|b| b.slug == slug))
+        .or_else(|| bots.first())
+        .cloned();
+
+    let (threads, bot_memory) = match &active_bot {
+        Some(bot) => {
+            let bot_id = bot.id;
+            let slug = bot.slug.clone();
+            let name = bot.name.clone();
+            let description = bot.description.clone();
+            let memory_ref = &memory;
+
+            let (threads, bot_memory) = task::try_join!(
+                Thread::query()
+                    .filter(Thread::bot_id.eq(bot_id))
+                    .order_by(Thread::last_message_at.desc())
+                    .order_by(Thread::id.desc())
+                    .limit(50)
+                    .get(),
+                async move {
+                    memory_ref
+                        .read_bot_memory(&slug, &name, description.as_deref())
+                        .await
+                        .map_err(laravel::Error::from)
+                },
+            )?;
+
+            (threads, Some(bot_memory))
+        }
+        None => (Vec::new(), None),
+    };
+
+    let active_thread = query
+        .thread
+        .and_then(|id| threads.iter().find(|t| t.id == id))
+        .or_else(|| threads.first())
+        .cloned();
+
+    let messages = match &active_thread {
+        Some(thread) => {
+            Message::query()
+                .filter(Message::thread_id.eq(thread.id))
+                .order_by(Message::id.asc())
+                .get()
+                .await?
+        }
+        None => Vec::new(),
+    };
+
+    let active_tab = match query.tab.as_deref() {
+        Some("memory" | "approvals" | "settings") => query.tab.unwrap_or_else(|| "chat".to_owned()),
+        _ => "chat".to_owned(),
+    };
+
+    Ok(inertia::render(
+        "Dashboard",
+        props! {
+            bots,
+            activeBot => active_bot,
+            threads,
+            activeThread => active_thread,
+            messages,
+            userMd => user_md,
+            botMemory => bot_memory,
+            approvals,
+            providerKeys => provider_keys,
+            spend,
+            activeTab => active_tab,
+        },
+    ))
 }

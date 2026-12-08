@@ -1,6 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::agent::llm::LlmRouter;
+use crate::agent::memory::MemoryStore;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
@@ -11,6 +13,10 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_services(|services| {
+            services.singleton(async |_app| Ok(LlmRouter::new()));
+            services.singleton(async |_app| Ok(MemoryStore::new(MemoryStore::default_root())));
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

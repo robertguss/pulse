@@ -1,7 +1,8 @@
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
-use crate::http::handlers::dashboard;
+use crate::agent::memory::MemoryStore;
 use crate::models::Bot;
 
 #[laravel::input(fills = Bot)]
@@ -22,7 +23,11 @@ pub struct StoreBot {
 }
 
 pub async fn store(Valid(input): Valid<StoreBot>) -> laravel::Result<Redirect> {
+    if MemoryStore::validate_slug(&input.slug).is_err() {
+        invalid!(slug => "Slug may only contain lowercase letters, numbers, hyphens, and underscores.");
+    }
+
     let bot = create!(Bot { ..input }).await?;
 
-    Ok(redirect!(dashboard::index).with("status", format!("Created {} bot.", bot.name)))
+    Ok(Redirect::to(format!("/?bot={}", bot.slug)).with("status", format!("Created {} bot.", bot.name)))
 }

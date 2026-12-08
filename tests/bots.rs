@@ -1,8 +1,18 @@
+use app::agent::memory::MemoryStore;
 use app::models::Bot;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn dashboard_renders_bots_and_approvals(app: Application) -> laravel::Result<()> {
+async fn dashboard_renders_bots_threads_memory_and_spend(app: Application) -> laravel::Result<()> {
+    let temp = std::env::temp_dir().join(format!(
+        "pulse-dash-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    app.swap(MemoryStore::new(&temp));
     let bot = Bot::factory().create().await?;
 
     app.get("/")
@@ -11,16 +21,25 @@ async fn dashboard_renders_bots_and_approvals(app: Application) -> laravel::Resu
         .assert_inertia()
         .component("Dashboard")
         .has("bots")
-        .has("approvals");
+        .has("activeBot")
+        .has("threads")
+        .has("messages")
+        .has("userMd")
+        .has("botMemory")
+        .has("approvals")
+        .has("providerKeys")
+        .has("spend");
 
     app.assert_database_has("bots", json!({ "id": bot.id, "slug": bot.slug }))
         .await;
+
+    let _ = std::fs::remove_dir_all(&temp);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn creating_a_bot_persists_it_and_redirects(app: Application) -> laravel::Result<()> {
+async fn creating_a_bot_persists_it_and_redirects_to_bot(app: Application) -> laravel::Result<()> {
     app.post("/bots")
         .form([
             ("slug", "work"),
@@ -31,7 +50,7 @@ async fn creating_a_bot_persists_it_and_redirects(app: Application) -> laravel::
             ("default_model", "anthropic/claude-sonnet-4"),
         ])
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/?bot=work");
 
     app.assert_database_has(
         "bots",
@@ -47,13 +66,25 @@ async fn creating_a_bot_persists_it_and_redirects(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn creating_a_bot_rejects_duplicate_slug(app: Application) -> laravel::Result<()> {
+async fn creating_a_bot_rejects_duplicate_or_unsafe_slug(app: Application) -> laravel::Result<()> {
     let existing = Bot::factory().create().await?;
 
     app.post("/bots")
         .form([
             ("slug", existing.slug.as_str()),
             ("name", "Duplicate"),
+            ("avatar_emoji", "🤖"),
+            ("default_provider", "openrouter"),
+            ("default_model", "anthropic/claude-sonnet-4"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["slug"]);
+
+    app.post("/bots")
+        .form([
+            ("slug", "../escape"),
+            ("name", "Unsafe"),
             ("avatar_emoji", "🤖"),
             ("default_provider", "openrouter"),
             ("default_model", "anthropic/claude-sonnet-4"),

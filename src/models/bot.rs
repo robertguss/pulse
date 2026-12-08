@@ -1,7 +1,7 @@
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::Approval;
+use crate::models::{Approval, Thread};
 
 #[model]
 pub struct Bot {
@@ -20,6 +20,8 @@ pub struct Bot {
 
     #[has_many]
     pub approvals: HasMany<Approval>,
+    #[has_many]
+    pub threads: HasMany<Thread>,
 }
 
 #[factory(Bot)]

@@ -1,5 +1,11 @@
 pub mod api_health;
+pub mod api_search;
 pub mod approval_decisions;
 pub mod approvals;
+pub mod bot_memory;
 pub mod bots;
 pub mod dashboard;
+pub mod messages;
+pub mod provider_keys;
+pub mod threads;
+pub mod user_memory;

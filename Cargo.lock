@@ -3028,9 +3028,11 @@ dependencies = [
  "sad-web-push",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]

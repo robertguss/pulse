@@ -14,6 +14,7 @@ import {
     type BotMcpGrant,
     type BotMemory,
     type McpInstanceSummary,
+    type McpOAuthStatus,
     type Message,
     type ProviderKeySummary,
     type PushSubscriptionSummary,
@@ -38,6 +39,7 @@ interface Props {
     providerKeys: ProviderKeySummary[];
     mcpInstances: McpInstanceSummary[];
     mcpSecretKeys: Record<number, string[]>;
+    mcpOAuthStatus: Record<number, McpOAuthStatus>;
     pushSubscriptions: PushSubscriptionSummary[];
     botGrants: BotMcpGrant[];
     toolPolicies: ToolPolicy[];
@@ -70,6 +72,7 @@ export default function Dashboard({
     providerKeys,
     mcpInstances,
     mcpSecretKeys,
+    mcpOAuthStatus,
     pushSubscriptions,
     botGrants,
     toolPolicies,
@@ -482,6 +485,7 @@ export default function Dashboard({
                             bot={activeBot}
                             mcpInstances={mcpInstances}
                             mcpSecretKeys={mcpSecretKeys}
+                            mcpOAuthStatus={mcpOAuthStatus}
                             botGrants={botGrants}
                             toolPolicies={toolPolicies}
                             allBuiltins={allBuiltins}

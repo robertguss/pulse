@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::task;
 
+use crate::agent::mcp_oauth::{McpOAuthStatus, is_internal_secret_key, oauth_status};
 use crate::agent::memory::MemoryStore;
 use crate::agent::spend::summarize_spend;
 use crate::agent::tools::ALL_BUILTIN_TOOLS;
@@ -108,7 +109,20 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
 
     let mcp_secret_keys: BTreeMap<i64, Vec<String>> = mcp_instances
         .iter()
-        .map(|instance| (instance.id, instance.secrets_json.keys().cloned().collect()))
+        .map(|instance| {
+            let visible_keys = instance
+                .secrets_json
+                .keys()
+                .filter(|key| !is_internal_secret_key(key))
+                .cloned()
+                .collect();
+            (instance.id, visible_keys)
+        })
+        .collect();
+
+    let mcp_oauth_status: BTreeMap<i64, McpOAuthStatus> = mcp_instances
+        .iter()
+        .map(|instance| (instance.id, oauth_status(instance)))
         .collect();
 
     Ok(inertia::render(
@@ -126,6 +140,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             providerKeys => provider_keys,
             mcpInstances => mcp_instances,
             mcpSecretKeys => mcp_secret_keys,
+            mcpOAuthStatus => mcp_oauth_status,
             pushSubscriptions => push_subscriptions,
             botGrants => bot_grants,
             toolPolicies => tool_policies,

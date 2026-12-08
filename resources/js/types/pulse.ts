@@ -82,6 +82,12 @@ export interface McpInstanceSummary {
     created_at: string;
 }
 
+export interface McpOAuthStatus {
+    connected: boolean;
+    workspace_name: string | null;
+    expires_at: number | null;
+}
+
 export interface BotMcpGrant {
     id: number;
     bot_id: number;

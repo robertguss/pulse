@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 use tokio::process::Command;
 
+use crate::agent::mcp_oauth::{ensure_fresh_access_token, is_internal_secret_key};
 use crate::agent::tools::ToolDefinition;
 use crate::models::{McpInstance, McpTransport};
 
@@ -129,11 +130,20 @@ async fn connect_client(instance: &McpInstance) -> Result<RunningService<RoleCli
                 .map_err(|e| McpError::Connect(e.to_string()))
         }
         McpTransport::StreamableHttp => {
-            let mut config = StreamableHttpClientTransportConfig::with_uri(instance.command_or_url.clone());
+            let active = ensure_fresh_access_token(instance)
+                .await
+                .map_err(|e| McpError::Connect(e.to_string()))?;
+            let mut config = StreamableHttpClientTransportConfig::with_uri(active.command_or_url.clone());
 
-            if !instance.secrets_json.is_empty() {
-                let mut custom_headers = HashMap::with_capacity(instance.secrets_json.len());
-                for (name, value) in instance.secrets_json.iter() {
+            let header_entries: Vec<(&String, &String)> = active
+                .secrets_json
+                .iter()
+                .filter(|(name, _)| !is_internal_secret_key(name))
+                .collect();
+
+            if !header_entries.is_empty() {
+                let mut custom_headers = HashMap::with_capacity(header_entries.len());
+                for (name, value) in header_entries {
                     let header_name =
                         HeaderName::try_from(name.as_str()).map_err(|_| McpError::InvalidHeader(name.clone()))?;
                     let header_value =

@@ -1,11 +1,21 @@
 import { Form, router } from '@inertiajs/react';
 import { useState } from 'react';
-import type { Bot, BotMcpGrant, DiscoveredTool, McpInstanceSummary, ToolPolicy, ToolPolicyLevel } from '@/types/pulse';
+import type {
+    Bot,
+    BotMcpGrant,
+    DiscoveredTool,
+    McpInstanceSummary,
+    McpOAuthStatus,
+    McpTransport,
+    ToolPolicy,
+    ToolPolicyLevel,
+} from '@/types/pulse';
 
 interface IntegrationsPanelProps {
     bot: Bot | null;
     mcpInstances: McpInstanceSummary[];
     mcpSecretKeys: Record<number, string[]>;
+    mcpOAuthStatus: Record<number, McpOAuthStatus>;
     botGrants: BotMcpGrant[];
     toolPolicies: ToolPolicy[];
     allBuiltins: string[];
@@ -15,6 +25,7 @@ export function IntegrationsPanel({
     bot,
     mcpInstances,
     mcpSecretKeys,
+    mcpOAuthStatus,
     botGrants,
     toolPolicies,
     allBuiltins,
@@ -23,6 +34,7 @@ export function IntegrationsPanel({
         Record<number, { loading: boolean; tools: DiscoveredTool[]; error?: string }>
     >({});
     const [editingInstanceId, setEditingInstanceId] = useState<number | null>(null);
+    const [newTransport, setNewTransport] = useState<McpTransport>('streamable_http');
 
     const enabledBuiltins: string[] = (() => {
         if (!bot) return [];
@@ -107,31 +119,42 @@ export function IntegrationsPanel({
                             <div className="grid gap-2 sm:grid-cols-3">
                                 <select
                                     name="transport"
-                                    defaultValue="stdio"
+                                    value={newTransport}
+                                    onChange={(event) => setNewTransport(event.target.value as McpTransport)}
                                     className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white focus:border-zinc-600 focus:outline-none"
                                 >
-                                    <option value="stdio">Stdio Process</option>
                                     <option value="streamable_http">Streamable HTTP</option>
+                                    <option value="stdio">Stdio Process</option>
                                 </select>
                                 <input
                                     name="command_or_url"
-                                    placeholder="Command (npx) or https://... URL"
+                                    placeholder={
+                                        newTransport === 'streamable_http'
+                                            ? 'MCP URL (e.g. https://mcp.notion.com/mcp)'
+                                            : 'Command (e.g. npx or /usr/local/bin/...)'
+                                    }
                                     required
                                     className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none sm:col-span-2"
                                 />
                             </div>
 
-                            <textarea
-                                name="args_text"
-                                rows={2}
-                                placeholder="Stdio arguments (one per line, optional)"
-                                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
-                            />
+                            {newTransport === 'stdio' && (
+                                <textarea
+                                    name="args_text"
+                                    rows={2}
+                                    placeholder="Stdio arguments (one per line, optional)"
+                                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
+                                />
+                            )}
 
                             <textarea
                                 name="secrets_text"
                                 rows={2}
-                                placeholder="Encrypted env vars or HTTP headers (KEY=VALUE, one per line)"
+                                placeholder={
+                                    newTransport === 'streamable_http'
+                                        ? 'Optional HTTP headers (KEY=VALUE, e.g. x-api-key=YOUR_KEY). Leave blank for OAuth servers.'
+                                        : 'Encrypted environment variables (KEY=VALUE, one per line)'
+                                }
                                 className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
                             />
                             {errors.secrets_text && <p className="text-xs text-rose-400">{errors.secrets_text}</p>}
@@ -156,6 +179,7 @@ export function IntegrationsPanel({
                         mcpInstances.map((instance) => {
                             const disc = discoveries[instance.id];
                             const storedKeys = mcpSecretKeys[instance.id] ?? [];
+                            const oauth = mcpOAuthStatus[instance.id];
                             const isEditing = editingInstanceId === instance.id;
 
                             return (
@@ -163,7 +187,7 @@ export function IntegrationsPanel({
                                     key={instance.id}
                                     className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
                                 >
-                                    <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="truncate text-sm font-medium text-white">
@@ -175,13 +199,20 @@ export function IntegrationsPanel({
                                                 <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400 uppercase">
                                                     {instance.transport}
                                                 </span>
-                                                {storedKeys.length > 0 ? (
+                                                {oauth?.connected ? (
+                                                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                                                        OAuth
+                                                        {oauth.workspace_name
+                                                            ? `: ${oauth.workspace_name}`
+                                                            : ' connected'}
+                                                    </span>
+                                                ) : storedKeys.length > 0 ? (
                                                     <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
                                                         keys: {storedKeys.join(', ')}
                                                     </span>
                                                 ) : (
                                                     <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-500">
-                                                        no secrets
+                                                        no auth yet
                                                     </span>
                                                 )}
                                             </div>
@@ -189,7 +220,15 @@ export function IntegrationsPanel({
                                                 {instance.command_or_url}
                                             </p>
                                         </div>
-                                        <div className="flex shrink-0 items-center gap-1.5">
+                                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                            {instance.transport === 'streamable_http' && (
+                                                <a
+                                                    href={`/mcp-instances/${instance.id}/oauth/start`}
+                                                    className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500/25"
+                                                >
+                                                    {oauth?.connected ? 'Reconnect OAuth' : 'Connect OAuth'}
+                                                </a>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => setEditingInstanceId(isEditing ? null : instance.id)}
@@ -241,7 +280,11 @@ export function IntegrationsPanel({
                                                     <textarea
                                                         name="secrets_text"
                                                         rows={2}
-                                                        placeholder="Add or rotate encrypted env vars / HTTP headers (e.g. x-api-key=YOUR_KEY). Leave blank to keep existing secrets."
+                                                        placeholder={
+                                                            instance.transport === 'streamable_http'
+                                                                ? 'Add/rotate encrypted HTTP headers (KEY=VALUE, e.g. x-api-key=YOUR_KEY). Leave blank to keep existing secrets.'
+                                                                : 'Add/rotate encrypted environment variables (KEY=VALUE). Leave blank to keep existing secrets.'
+                                                        }
                                                         className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
                                                     />
                                                     {errors.secrets_text && (

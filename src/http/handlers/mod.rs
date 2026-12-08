@@ -9,6 +9,7 @@ pub mod bots;
 pub mod dashboard;
 pub mod mcp_discoveries;
 pub mod mcp_instances;
+pub mod mcp_oauth;
 pub mod messages;
 pub mod provider_keys;
 pub mod push_subscriptions;

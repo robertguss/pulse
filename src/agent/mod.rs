@@ -1,5 +1,6 @@
 pub mod llm;
 pub mod mcp;
+pub mod mcp_oauth;
 pub mod memory;
 pub mod policy;
 pub mod pricing;

@@ -1,6 +1,7 @@
 use laravel::model::{create, update};
 use laravel::time::Dates;
 
+use crate::agent::guardrails::load_settings;
 use crate::agent::schedule::compute_next_run;
 use crate::events::RoutineTriggered;
 use crate::models::{Message, MessageRole, Routine, Thread, ThreadSource, ThreadStatus};
@@ -24,6 +25,8 @@ pub async fn trigger_routine(mut routine: Routine) -> laravel::Result<Thread> {
         model_override: routine.model_override.clone(),
         status: ThreadStatus::Running,
         last_message_at: Some(now_ts),
+        compacted_summary: None::<String>,
+        compacted_through_message_id: None::<i64>,
     })
     .await?;
 
@@ -55,7 +58,11 @@ pub async fn trigger_routine(mut routine: Routine) -> laravel::Result<Thread> {
     })
     .await?;
 
-    AgentTurnWorkflow { thread_id: thread.id }.start().await?;
+    AgentTurnWorkflow { thread_id: thread.id }
+        .start()
+        .on_queue("routines")
+        .unique(format!("pulse.thread.{}", thread.id))
+        .await?;
 
     RoutineTriggered {
         routine_id: routine.id,
@@ -69,6 +76,10 @@ pub async fn trigger_routine(mut routine: Routine) -> laravel::Result<Thread> {
 }
 
 pub async fn dispatch_due_routines() -> laravel::Result<usize> {
+    if load_settings().await?.routines_paused {
+        return Ok(0);
+    }
+
     let now_ts = laravel::now().timestamp();
 
     let due = Routine::query()

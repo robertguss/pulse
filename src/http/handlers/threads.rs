@@ -40,6 +40,8 @@ pub async fn store(bot: Bot, Valid(input): Valid<StoreThread>) -> laravel::Resul
         model_override: input.model_override,
         status: ThreadStatus::Idle,
         last_message_at: None::<laravel::time::Timestamp>,
+        compacted_summary: None::<String>,
+        compacted_through_message_id: None::<i64>,
     })
     .await?;
 

@@ -7,6 +7,7 @@ mod push_subscription;
 mod routine;
 mod thread;
 mod user;
+mod workspace_setting;
 
 pub use approval::{Approval, ApprovalFactory, ApprovalStatus};
 pub use bot::{Bot, BotFactory};
@@ -17,3 +18,4 @@ pub use push_subscription::{PushSubscription, PushSubscriptionFactory};
 pub use routine::{Routine, RoutineFactory};
 pub use thread::{Thread, ThreadFactory, ThreadSource, ThreadStatus};
 pub use user::{User, UserFactory};
+pub use workspace_setting::WorkspaceSetting;

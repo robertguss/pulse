@@ -23,6 +23,7 @@ export interface Thread {
     model_override: string | null;
     status: 'idle' | 'running' | 'awaiting_approval' | 'failed';
     last_message_at: string | null;
+    compacted_through_message_id: number | null;
     created_at: string;
 }
 
@@ -125,6 +126,14 @@ export interface SpendSummary {
     total_output_tokens: number;
     total_cost_usd_micros: number;
     per_bot: BotSpend[];
+}
+
+export interface GuardrailStatus {
+    hourly_spend_cap_micros: number | null;
+    daily_spend_cap_micros: number | null;
+    hourly_spent_micros: number;
+    daily_spent_micros: number;
+    routines_paused: boolean;
 }
 
 export interface SearchHit {

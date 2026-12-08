@@ -13,6 +13,7 @@ import {
     type Bot,
     type BotMcpGrant,
     type BotMemory,
+    type GuardrailStatus,
     type McpInstanceSummary,
     type McpOAuthStatus,
     type Message,
@@ -45,6 +46,7 @@ interface Props {
     toolPolicies: ToolPolicy[];
     allBuiltins: string[];
     spend: SpendSummary;
+    guardrails: GuardrailStatus;
     activeTab: WorkspaceTab;
 }
 
@@ -78,6 +80,7 @@ export default function Dashboard({
     toolPolicies,
     allBuiltins,
     spend,
+    guardrails,
     activeTab,
 }: Props) {
     const page = usePage<{
@@ -111,7 +114,7 @@ export default function Dashboard({
         }
 
         const interval = setInterval(() => {
-            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
+            router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'guardrails', 'approvals'] });
         }, 2500);
 
         return () => clearInterval(interval);
@@ -167,9 +170,9 @@ export default function Dashboard({
             if (activeThreadIdRef.current === null || event.thread_id === activeThreadIdRef.current) {
                 setIsStreaming(false);
                 setStreamingText('');
-                router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'approvals'] });
+                router.reload({ only: ['messages', 'threads', 'activeThread', 'spend', 'guardrails', 'approvals'] });
             } else {
-                router.reload({ only: ['threads', 'spend'] });
+                router.reload({ only: ['threads', 'spend', 'guardrails'] });
             }
         },
         [activeThread?.id],
@@ -476,7 +479,14 @@ export default function Dashboard({
                         />
                     )}
 
-                    {tab === 'routines' && <RoutinesPanel bot={activeBot} routines={routines} threads={threads} />}
+                    {tab === 'routines' && (
+                        <RoutinesPanel
+                            bot={activeBot}
+                            routines={routines}
+                            threads={threads}
+                            routinesPaused={guardrails.routines_paused}
+                        />
+                    )}
 
                     {tab === 'memory' && <MemoryPanel bot={activeBot} botMemory={botMemory} userMd={userMd} />}
 
@@ -501,6 +511,7 @@ export default function Dashboard({
                             vapidPublicKey={page.props.vapidPublicKey ?? null}
                             ownerEmail={page.props.ownerEmail ?? null}
                             spend={spend}
+                            guardrails={guardrails}
                         />
                     )}
                 </main>

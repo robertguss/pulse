@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::task;
 
+use crate::agent::guardrails::guardrail_status;
 use crate::agent::mcp_oauth::{McpOAuthStatus, is_internal_secret_key, oauth_status};
 use crate::agent::memory::MemoryStore;
 use crate::agent::spend::summarize_spend;
@@ -21,7 +22,7 @@ pub struct DashboardQuery {
 }
 
 pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemoryStore>) -> laravel::Result<Page> {
-    let (bots, approvals, provider_keys, mcp_instances, push_subscriptions, spend, user_md) = task::try_join!(
+    let (bots, approvals, provider_keys, mcp_instances, push_subscriptions, spend, guardrails, user_md) = task::try_join!(
         Bot::query().order_by(Bot::id.asc()).get(),
         Approval::query()
             .with(Approval::bot)
@@ -32,6 +33,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
         McpInstance::query().order_by(McpInstance::id.asc()).get(),
         PushSubscription::query().order_by(PushSubscription::id.desc()).get(),
         summarize_spend(),
+        guardrail_status(),
         async { memory.read_user_md().await.map_err(laravel::Error::from) },
     )?;
 
@@ -146,6 +148,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             toolPolicies => tool_policies,
             allBuiltins => ALL_BUILTIN_TOOLS,
             spend,
+            guardrails,
             activeTab => active_tab,
         },
     ))

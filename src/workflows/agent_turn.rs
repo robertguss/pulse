@@ -8,6 +8,8 @@ use laravel::workflow::{Run, RunId, Token, workflow};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
+use crate::agent::context::offload_large_tool_output;
+use crate::agent::guardrails::check_spend_caps;
 use crate::agent::llm::{ChatMessage, CompletionRequest, LlmRouter};
 use crate::agent::mcp::McpManager;
 use crate::agent::memory::{MemoryStore, build_system_prompt};
@@ -38,6 +40,7 @@ pub struct AgentTurnOutcome {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 enum LlmTurnStep {
     Completed { message_id: i64 },
+    Steered,
     ToolCalls { bot_id: i64, calls: Vec<ToolCallRequest> },
     Failed,
 }
@@ -73,6 +76,9 @@ impl AgentTurnWorkflow {
                         status: ThreadStatus::Idle,
                         steps: steps_taken,
                     });
+                }
+                LlmTurnStep::Steered => {
+                    continue;
                 }
                 LlmTurnStep::Failed => {
                     return Ok(AgentTurnOutcome {
@@ -206,8 +212,18 @@ impl AgentTurnWorkflow {
 
                         if permitted {
                             run.step(format!("execute tool {step}.{call_idx}"), async {
-                                let output =
+                                let bot = Bot::find_or_fail(bot_id).await?;
+                                let raw_output =
                                     run_authorized_tool(bot_id, &call.name, &call.arguments, &memory, &mcp).await?;
+                                let output = offload_large_tool_output(
+                                    &memory,
+                                    &bot,
+                                    self.thread_id,
+                                    &call.name,
+                                    &call.id,
+                                    raw_output,
+                                )
+                                .await?;
 
                                 save_tool_message(self.thread_id, bot_id, &call.id, &call.name, output).await
                             })
@@ -272,6 +288,11 @@ async fn execute_llm_turn(
         return Ok(LlmTurnStep::Failed);
     };
 
+    if let Err(cap_message) = check_spend_caps().await? {
+        record_failure(&mut thread, &bot, provider_kind.as_str(), &model_name, cap_message).await?;
+        return Ok(LlmTurnStep::Failed);
+    }
+
     let key = ProviderKey::query()
         .filter(ProviderKey::provider.eq(provider_kind) & ProviderKey::enabled.eq(true))
         .order_by(ProviderKey::id.desc())
@@ -300,29 +321,42 @@ async fn execute_llm_turn(
 
     let system_prompt = build_system_prompt(&bot.name, &user_md, &bot_memory.soul_md, &bot_memory.memory_md);
 
+    let cutoff_id = thread.compacted_through_message_id.unwrap_or(0);
     let history = Message::query()
-        .filter(Message::thread_id.eq(thread.id) & Message::error_text.is_null())
+        .filter(Message::thread_id.eq(thread.id) & Message::error_text.is_null() & Message::id.gt(cutoff_id))
         .order_by(Message::id.asc())
         .get()
         .await?;
+    let last_seen_message_id = history.last().map(|msg| msg.id).unwrap_or(cutoff_id);
 
-    let chat_messages: Vec<ChatMessage> = history
-        .into_iter()
-        .map(|msg| {
-            let tool_calls = msg
-                .tool_calls_json
-                .as_deref()
-                .and_then(|raw| serde_json::from_str(raw).ok())
-                .unwrap_or_default();
+    let mut chat_messages: Vec<ChatMessage> = Vec::with_capacity(history.len() + 1);
+    if let Some(summary) = thread
+        .compacted_summary
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        chat_messages.push(ChatMessage {
+            role: MessageRole::User,
+            content: format!("[Compacted summary of earlier conversation]\n{summary}"),
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+        });
+    }
 
-            ChatMessage {
-                role: msg.role,
-                content: msg.content_md,
-                tool_calls,
-                tool_call_id: msg.tool_call_id,
-            }
-        })
-        .collect();
+    chat_messages.extend(history.into_iter().map(|msg| {
+        let tool_calls = msg
+            .tool_calls_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+
+        ChatMessage {
+            role: msg.role,
+            content: msg.content_md,
+            tool_calls,
+            tool_call_id: msg.tool_call_id,
+        }
+    }));
 
     let tools = collect_visible_tools(&bot, mcp).await?;
 
@@ -416,8 +450,21 @@ async fn execute_llm_turn(
                 });
             }
 
+            let has_steering_followup = Message::query()
+                .filter(
+                    Message::thread_id.eq(thread.id)
+                        & Message::role.eq(MessageRole::User)
+                        & Message::id.gt(last_seen_message_id),
+                )
+                .exists()
+                .await?;
+
             update!(thread {
-                status: ThreadStatus::Idle,
+                status: if has_steering_followup {
+                    ThreadStatus::Running
+                } else {
+                    ThreadStatus::Idle
+                },
                 last_message_at: Some(laravel::now()),
             })
             .await?;
@@ -433,6 +480,10 @@ async fn execute_llm_turn(
             }
             .dispatch()
             .await?;
+
+            if has_steering_followup {
+                return Ok(LlmTurnStep::Steered);
+            }
 
             Ok(LlmTurnStep::Completed { message_id: saved.id })
         }

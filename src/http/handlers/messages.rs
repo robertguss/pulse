@@ -36,14 +36,24 @@ pub async fn store(mut thread: Thread, Valid(input): Valid<StoreMessage>) -> lar
         thread.title.clone()
     };
 
+    let next_status = if thread.status == ThreadStatus::AwaitingApproval {
+        ThreadStatus::AwaitingApproval
+    } else {
+        ThreadStatus::Running
+    };
+
     update!(thread {
         title: next_title,
-        status: ThreadStatus::Running,
+        status: next_status,
         last_message_at: Some(laravel::now()),
     })
     .await?;
 
-    AgentTurnWorkflow { thread_id: thread.id }.start().await?;
+    AgentTurnWorkflow { thread_id: thread.id }
+        .start()
+        .on_queue("chat")
+        .unique(format!("pulse.thread.{}", thread.id))
+        .await?;
 
     Ok(Redirect::to(format!("/?bot={}&thread={}", bot.slug, thread.id)))
 }

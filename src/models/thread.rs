@@ -34,6 +34,8 @@ pub struct Thread {
     #[default]
     pub status: ThreadStatus,
     pub last_message_at: Option<Timestamp>,
+    pub compacted_summary: Option<String>,
+    pub compacted_through_message_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -57,6 +59,8 @@ impl ThreadFactory {
             model_override: None::<String>,
             status: ThreadStatus::Idle,
             last_message_at: None::<Timestamp>,
+            compacted_summary: None::<String>,
+            compacted_through_message_id: None::<i64>,
         })
     }
 }

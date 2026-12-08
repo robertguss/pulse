@@ -1,7 +1,9 @@
 import { Form, router } from '@inertiajs/react';
+import { GuardrailsCard } from '@/components/GuardrailsCard';
 import { PushNotificationsCard } from '@/components/PushNotificationsCard';
 import {
     formatUsdMicros,
+    type GuardrailStatus,
     type ProviderKeySummary,
     type PushSubscriptionSummary,
     type SpendSummary,
@@ -13,6 +15,7 @@ interface SettingsPanelProps {
     vapidPublicKey: string | null;
     ownerEmail: string | null;
     spend: SpendSummary;
+    guardrails: GuardrailStatus;
 }
 
 export function SettingsPanel({
@@ -21,6 +24,7 @@ export function SettingsPanel({
     vapidPublicKey,
     ownerEmail,
     spend,
+    guardrails,
 }: SettingsPanelProps) {
     return (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -159,6 +163,8 @@ export function SettingsPanel({
                     ))}
                 </div>
             </section>
+
+            <GuardrailsCard guardrails={guardrails} />
 
             <PushNotificationsCard
                 pushSubscriptions={pushSubscriptions}

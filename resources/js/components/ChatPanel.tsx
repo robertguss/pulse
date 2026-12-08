@@ -22,6 +22,7 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
     const [draft, setDraft] = useState('');
     const [showModelConfig, setShowModelConfig] = useState(false);
     const [sending, setSending] = useState(false);
+    const [compacting, setCompacting] = useState(false);
     const bottomRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -89,6 +90,11 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
                     <div className="flex items-center gap-2">
                         <span className="text-lg">{bot.avatar_emoji}</span>
                         <h2 className="truncate text-sm font-semibold text-white">{thread.title}</h2>
+                        {thread.compacted_through_message_id !== null && (
+                            <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                                compacted
+                            </span>
+                        )}
                         {awaitingApproval ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300">
                                 awaiting approval
@@ -106,6 +112,26 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {messages.length > 6 && (
+                        <button
+                            type="button"
+                            disabled={compacting || activeRunning}
+                            onClick={() => {
+                                setCompacting(true);
+                                router.post(
+                                    `/threads/${thread.id}/compact`,
+                                    {},
+                                    {
+                                        preserveScroll: true,
+                                        onFinish: () => setCompacting(false),
+                                    },
+                                );
+                            }}
+                            className="rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700 disabled:opacity-50"
+                        >
+                            {compacting ? 'Compacting...' : 'Compact'}
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => setShowModelConfig((open) => !open)}
@@ -405,7 +431,11 @@ export function ChatPanel({ bot, thread, messages, pendingApprovals, streamingTe
                             }
                         }}
                         rows={2}
-                        placeholder={`Message ${bot.name}... (Enter to send, Shift+Enter for newline)`}
+                        placeholder={
+                            activeRunning
+                                ? `Send a follow-up to steer ${bot.name} on its next step...`
+                                : `Message ${bot.name}... (Enter to send, Shift+Enter for newline)`
+                        }
                         className="min-h-[44px] flex-1 resize-none rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
                     />
                     <button

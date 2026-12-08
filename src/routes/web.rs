@@ -2,8 +2,9 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    approval_decisions, approvals, bot_builtins, bot_mcp_grants, bot_memory, bots, dashboard, mcp_instances, mcp_oauth,
-    messages, provider_keys, push_subscriptions, routine_runs, routines, threads, tool_policies, user_memory,
+    approval_decisions, approvals, bot_builtins, bot_mcp_grants, bot_memory, bots, dashboard, guardrails,
+    mcp_instances, mcp_oauth, messages, provider_keys, push_subscriptions, routine_runs, routines, thread_compactions,
+    threads, tool_policies, user_memory,
 };
 
 pub fn routes(route: &mut Router) {
@@ -28,8 +29,11 @@ pub fn routes(route: &mut Router) {
     route.post("/bots/{bot}/threads", threads::store);
     route.patch("/threads/{thread}", threads::update);
     route.delete("/threads/{thread}", threads::destroy);
+    route.post("/threads/{thread}/compact", thread_compactions::store);
     route.post("/threads/{thread}/messages", messages::store);
     route.put("/memory/user", user_memory::update);
+    route.patch("/settings/guardrails", guardrails::update);
+    route.post("/settings/kill-switch", guardrails::toggle_kill_switch);
     route.post("/providers", provider_keys::store);
     route.delete("/providers/{provider_key}", provider_keys::destroy);
     route.post("/push-subscriptions", push_subscriptions::store);

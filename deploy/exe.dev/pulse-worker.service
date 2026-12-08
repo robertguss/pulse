@@ -8,7 +8,7 @@ Type=simple
 User=exedev
 Group=exedev
 WorkingDirectory=/opt/pulse
-ExecStart=/opt/pulse/target/release/pulse queue:work
+ExecStart=/opt/pulse/target/release/pulse queue:work --queue=chat,default,routines
 Restart=always
 RestartSec=2
 NoNewPrivileges=true

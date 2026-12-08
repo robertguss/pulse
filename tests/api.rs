@@ -1,4 +1,4 @@
-use app::models::{Approval, ApprovalStatus, Bot, Message, MessageRole, ProviderKey, Thread};
+use app::models::{Approval, ApprovalStatus, Bot, Message, MessageRole, ProviderKey, Routine, Thread};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -7,6 +7,16 @@ async fn api_health_reports_database_counts(app: Application) -> laravel::Result
     let bot = Bot::factory().create().await?;
     let _thread = create!(Thread::factory() { bot_id: bot.id }).await?;
     let _key = ProviderKey::factory().create().await?;
+    create!(Routine::factory() {
+        bot_id: bot.id,
+        enabled: true,
+    })
+    .await?;
+    create!(Routine::factory() {
+        bot_id: bot.id,
+        enabled: false,
+    })
+    .await?;
 
     create!(Approval::factory() {
         bot_id: bot.id,
@@ -28,6 +38,7 @@ async fn api_health_reports_database_counts(app: Application) -> laravel::Result
         "threads": 1,
         "providers": 1,
         "mcp_instances": 0,
+        "routines": 1,
     }));
 
     Ok(())

@@ -3,7 +3,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     approval_decisions, approvals, bot_builtins, bot_mcp_grants, bot_memory, bots, dashboard, mcp_instances, messages,
-    provider_keys, threads, tool_policies, user_memory,
+    provider_keys, routine_runs, routines, threads, tool_policies, user_memory,
 };
 
 pub fn routes(route: &mut Router) {
@@ -17,6 +17,10 @@ pub fn routes(route: &mut Router) {
     route.delete("/tool-policies/{policy}", tool_policies::destroy);
     route.post("/mcp-instances", mcp_instances::store);
     route.delete("/mcp-instances/{mcp_instance}", mcp_instances::destroy);
+    route.post("/bots/{bot}/routines", routines::store);
+    route.patch("/routines/{routine}", routines::update);
+    route.delete("/routines/{routine}", routines::destroy);
+    route.post("/routines/{routine}/runs", routine_runs::store);
     route.post("/bots/{bot}/threads", threads::store);
     route.patch("/threads/{thread}", threads::update);
     route.delete("/threads/{thread}", threads::destroy);

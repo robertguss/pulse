@@ -11,6 +11,8 @@ pub mod mcp_discoveries;
 pub mod mcp_instances;
 pub mod messages;
 pub mod provider_keys;
+pub mod routine_runs;
+pub mod routines;
 pub mod threads;
 pub mod tool_policies;
 pub mod user_memory;

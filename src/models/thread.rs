@@ -25,6 +25,7 @@ pub enum ThreadStatus {
 pub struct Thread {
     pub id: i64,
     pub bot_id: i64,
+    pub routine_id: Option<i64>,
     pub title: String,
     #[default]
     pub source: ThreadSource,
@@ -49,6 +50,7 @@ impl ThreadFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Thread> {
         create!(Thread {
             bot: Bot::factory(),
+            routine_id: None::<i64>,
             title: fake.sentence(),
             source: ThreadSource::Chat,
             provider_override: None::<String>,

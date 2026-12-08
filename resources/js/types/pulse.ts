@@ -16,6 +16,7 @@ export interface Bot {
 export interface Thread {
     id: number;
     bot_id: number;
+    routine_id: number | null;
     title: string;
     source: 'chat' | 'routine';
     provider_override: string | null;
@@ -131,7 +132,24 @@ export interface SearchHit {
     snippet: string;
 }
 
-export type WorkspaceTab = 'chat' | 'memory' | 'tools' | 'approvals' | 'settings';
+export interface Routine {
+    id: number;
+    bot_id: number;
+    name: string;
+    schedule_text: string;
+    schedule_cron: string;
+    timezone: string;
+    prompt: string;
+    provider_override: string | null;
+    model_override: string | null;
+    enabled: boolean;
+    last_run_at: string | null;
+    next_run_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export type WorkspaceTab = 'chat' | 'routines' | 'memory' | 'tools' | 'approvals' | 'settings';
 
 export function formatUsdMicros(micros: number): string {
     const dollars = micros / 1_000_000;

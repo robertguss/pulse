@@ -57,3 +57,11 @@ pub struct ThreadFailed {
     pub bot_id: i64,
     pub error: String,
 }
+
+#[derive(Event)]
+#[event(broadcast(private = "pulse.workspace", immediately))]
+pub struct RoutineTriggered {
+    pub routine_id: i64,
+    pub bot_id: i64,
+    pub thread_id: i64,
+}

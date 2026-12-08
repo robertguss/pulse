@@ -9,6 +9,7 @@ publish = false
 name = "app"
 
 [dependencies]
+cronexpr = "1.7"
 futures-util = "0.3"
 http = "1"
 laravel-rust = { version = "0.2", features = ["database-sqlite", "reverb"] }

@@ -6,7 +6,7 @@ use laravel::task;
 use crate::agent::memory::MemoryStore;
 use crate::agent::spend::summarize_spend;
 use crate::agent::tools::ALL_BUILTIN_TOOLS;
-use crate::models::{Approval, Bot, BotMcpGrant, McpInstance, Message, ProviderKey, Thread, ToolPolicy};
+use crate::models::{Approval, Bot, BotMcpGrant, McpInstance, Message, ProviderKey, Routine, Thread, ToolPolicy};
 
 #[laravel::query]
 pub struct DashboardQuery {
@@ -36,7 +36,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
         .or_else(|| bots.first())
         .cloned();
 
-    let (threads, bot_memory, bot_grants, tool_policies) = match &active_bot {
+    let (threads, routines, bot_memory, bot_grants, tool_policies) = match &active_bot {
         Some(bot) => {
             let bot_id = bot.id;
             let slug = bot.slug.clone();
@@ -44,12 +44,16 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             let description = bot.description.clone();
             let memory_ref = &memory;
 
-            let (threads, bot_memory, bot_grants, tool_policies) = task::try_join!(
+            let (threads, routines, bot_memory, bot_grants, tool_policies) = task::try_join!(
                 Thread::query()
                     .filter(Thread::bot_id.eq(bot_id))
                     .order_by(Thread::last_message_at.desc())
                     .order_by(Thread::id.desc())
                     .limit(50)
+                    .get(),
+                Routine::query()
+                    .filter(Routine::bot_id.eq(bot_id))
+                    .order_by(Routine::id.desc())
                     .get(),
                 async move {
                     memory_ref
@@ -68,9 +72,9 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
                     .get(),
             )?;
 
-            (threads, Some(bot_memory), bot_grants, tool_policies)
+            (threads, routines, Some(bot_memory), bot_grants, tool_policies)
         }
-        None => (Vec::new(), None, Vec::new(), Vec::new()),
+        None => (Vec::new(), Vec::new(), None, Vec::new(), Vec::new()),
     };
 
     let active_thread = query
@@ -91,7 +95,9 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
     };
 
     let active_tab = match query.tab.as_deref() {
-        Some("memory" | "tools" | "approvals" | "settings") => query.tab.unwrap_or_else(|| "chat".to_owned()),
+        Some("routines" | "memory" | "tools" | "approvals" | "settings") => {
+            query.tab.unwrap_or_else(|| "chat".to_owned())
+        }
         _ => "chat".to_owned(),
     };
 
@@ -101,6 +107,7 @@ pub async fn index(Query(query): Query<DashboardQuery>, memory: Inject<MemorySto
             bots,
             activeBot => active_bot,
             threads,
+            routines,
             activeThread => active_thread,
             messages,
             userMd => user_md,

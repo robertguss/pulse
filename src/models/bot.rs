@@ -1,7 +1,7 @@
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Approval, BotMcpGrant, Thread, ToolPolicy};
+use crate::models::{Approval, BotMcpGrant, Routine, Thread, ToolPolicy};
 
 #[model]
 pub struct Bot {
@@ -28,6 +28,8 @@ pub struct Bot {
     pub mcp_grants: HasMany<BotMcpGrant>,
     #[has_many]
     pub tool_policies: HasMany<ToolPolicy>,
+    #[has_many]
+    pub routines: HasMany<Routine>,
 }
 
 impl Bot {

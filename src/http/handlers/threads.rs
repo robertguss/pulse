@@ -33,6 +33,7 @@ pub async fn store(bot: Bot, Valid(input): Valid<StoreThread>) -> laravel::Resul
 
     let thread = create!(Thread {
         bot_id: bot.id,
+        routine_id: None::<i64>,
         title,
         source: ThreadSource::Chat,
         provider_override: input.provider_override,

@@ -5,6 +5,7 @@ import { ApprovalsPanel } from '@/components/ApprovalsPanel';
 import { ChatPanel } from '@/components/ChatPanel';
 import { IntegrationsPanel } from '@/components/IntegrationsPanel';
 import { MemoryPanel } from '@/components/MemoryPanel';
+import { RoutinesPanel } from '@/components/RoutinesPanel';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import {
     formatUsdMicros,
@@ -15,6 +16,7 @@ import {
     type McpInstanceSummary,
     type Message,
     type ProviderKeySummary,
+    type Routine,
     type SearchHit,
     type SpendSummary,
     type Thread,
@@ -26,6 +28,7 @@ interface Props {
     bots: Bot[];
     activeBot: Bot | null;
     threads: Thread[];
+    routines: Routine[];
     activeThread: Thread | null;
     messages: Message[];
     userMd: string;
@@ -55,6 +58,7 @@ export default function Dashboard({
     bots,
     activeBot,
     threads,
+    routines,
     activeThread,
     messages,
     userMd,
@@ -111,6 +115,10 @@ export default function Dashboard({
 
     useEcho('pulse.workspace', ['ApprovalRequested', 'ApprovalResolved'], () => {
         router.reload({ only: ['approvals', 'threads', 'activeThread', 'toolPolicies'] });
+    });
+
+    useEcho('pulse.workspace', 'RoutineTriggered', () => {
+        router.reload({ only: ['threads', 'routines'] });
     });
 
     useEcho<ThreadDeltaEvent>('pulse.workspace', 'ThreadDelta', (event) => {
@@ -325,7 +333,14 @@ export default function Dashboard({
                                                     : 'text-zinc-400 hover:bg-zinc-800/40 hover:text-zinc-200'
                                             }`}
                                         >
-                                            <span className="truncate">{item.title}</span>
+                                            <div className="flex min-w-0 items-center gap-1.5">
+                                                <span className="truncate">{item.title}</span>
+                                                {item.source === 'routine' && (
+                                                    <span className="shrink-0 rounded bg-zinc-800 px-1 py-0.5 text-[9px] font-medium text-zinc-400 uppercase">
+                                                        routine
+                                                    </span>
+                                                )}
+                                            </div>
                                             {item.status === 'running' && (
                                                 <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-400" />
                                             )}
@@ -349,6 +364,7 @@ export default function Dashboard({
                             {(
                                 [
                                     ['chat', 'Chat'],
+                                    ['routines', `Routines (${routines.length})`],
                                     ['memory', 'Memory'],
                                     ['tools', 'Tools & MCP'],
                                     ['approvals', `Approvals (${pendingApprovals})`],
@@ -395,6 +411,8 @@ export default function Dashboard({
                             isStreaming={isStreaming}
                         />
                     )}
+
+                    {tab === 'routines' && <RoutinesPanel bot={activeBot} routines={routines} threads={threads} />}
 
                     {tab === 'memory' && <MemoryPanel bot={activeBot} botMemory={botMemory} userMd={userMd} />}
 
